@@ -1,5 +1,6 @@
-# Basic HAL config file for NVEM controller board running Remora firmware
-# Configured for 3 joints (A, Y, Z axes) with home and limit switches
+# HAL config for the lathe: Digital Dream EC500 running Remora RT1052 firmware
+# 2 joints: joint 0 = X (EC500 X output), joint 1 = Z (EC500 Y output)
+# Home switches (TL-W3 NPN NC) are at the + end of travel and double as + hard limits
 
 loadrt [KINS]KINEMATICS
 loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
@@ -36,7 +37,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
 	net j0enable 		joint.0.amp-enable-out 	=> remora.joint.0.enable
 	net both-home-x <= remora.input.13
 	net both-home-x => joint.0.home-sw-in
-	net both-home-x => joint.0.neg-lim-sw-in
+	net both-home-x => joint.0.pos-lim-sw-in	# F-05: switch is at the + end
 
 # joint 1 setup (Z axis)
 
@@ -49,7 +50,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
 	net j1enable 		joint.1.amp-enable-out 	=> remora.joint.1.enable
 	net both-home-z <= remora.input.14
 	net both-home-z => joint.1.home-sw-in
-	net both-home-z => joint.1.neg-lim-sw-in
+	net both-home-z => joint.1.pos-lim-sw-in	# F-05: switch is at the + end
 
 # joint 2 setup (Z axis)
 
