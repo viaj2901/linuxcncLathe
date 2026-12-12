@@ -21,7 +21,10 @@ net spindle-ramped <= spindle-ramp.out => spindle-vfd.speed-command
 # provided your spindle can accelerate at the maxv setting.
 net spindle-cmd => near.0.in1
 net spindle-speed-from-vfd <= spindle-vfd.spindle-RPM => near.0.in2
-setp near.0.scale 1.01
+setp near.0.scale 1.02
+# F-14: the drive reports spindle rpm in 3 rpm steps and wobbles +-5 % at S100;
+# +-1 % alone never reached at-speed at S100 (T-08.4), so allow 10 rpm as well
+setp near.0.difference 10
 
 # the output from spindle-at-speed is sent to spindle.0.at-speed
 # and when this is true motion will start

@@ -65,7 +65,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
 # Initialize the encoder (spindle)
 loadrt PRUencoder names=encoder.3
 addf PRUencoder.capture-position servo-thread
-setp encoder.3.position-scale 80.000000 #20ppr x 4 quadrature
+setp encoder.3.position-scale -80.000000 #20ppr x 4 quadrature; negative so M3 (CCW from tailstock) counts up (T-07.2)
 # connect the hal encoder to linuxcnc
 net encoder-count <= remora.PV.0 => encoder.3.raw_count
 #

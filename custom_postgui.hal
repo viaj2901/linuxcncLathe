@@ -1,11 +1,7 @@
 # Include your custom_postgui HAL commands here
 # This file will not be overwritten when you run stepconf again
 
-setp scale.0.gain 60
-setp lowpass.0.gain 0.010000
-net spindle-velocity                            => lowpass.0.in
-net spindle-fb-filtered-rps      lowpass.0.out  => abs.0.in
-net spindle-fb-filtered-abs-rps  abs.0.out      => scale.0.in
+# F-24: lowpass/abs/scale chain moved to myLathe.hal (speed-in needs it before the GUI)
 net spindle-fb-filtered-abs-rpm  scale.0.out    => pyvcp.spindle-speed
 net spindle-at-speed       => pyvcp.spindle-at-speed-led
 

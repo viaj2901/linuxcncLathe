@@ -2,7 +2,6 @@ net spindle-on => nvmpg.spindle-on
 
 
 net spindle-position encoder.3.position => spindle.0.revs
-net spindle-velocity encoder.3.velocity => spindle.0.speed-in
 #net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable
 
 net spindle-speed-from-vfd => nvmpg.spindle-rpm
@@ -14,6 +13,12 @@ loadrt lowpass count=1
 addf abs.0 servo-thread
 addf scale.0 servo-thread
 addf lowpass.0 servo-thread
+setp lowpass.0.gain 0.010000   # about 100 ms at 1 kHz
+setp scale.0.gain 60           # rev/s -> rpm for the pyVCP display
+# F-24: speed-in from the low-pass filtered encoder velocity (raw value steps 12.5 rev/s per count/ms)
+net spindle-velocity encoder.3.velocity => lowpass.0.in
+net spindle-fb-filtered-rps lowpass.0.out => spindle.0.speed-in abs.0.in
+net spindle-fb-filtered-abs-rps abs.0.out => scale.0.in
 
 #Manual tool change
 net tool-prepare-loopback iocontrol.0.tool-prepare => iocontrol.0.tool-prepared
