@@ -1,4 +1,7 @@
-loadusr -Wn spindle-vfd stMcpDrive -n spindle-vfd
+# F-10: rebuilt stMcpDrive (1 ms loop instead of a busy loop, prints only on change, monotonic clock).
+# Source: patches/0010a; rollback: comment the new line and uncomment the original one.
+#loadusr -Wn spindle-vfd stMcpDrive -n spindle-vfd
+loadusr -Wn spindle-vfd /home/john/linuxcncLathe/bin/stMcpDrive -n spindle-vfd
 net stMcpDriveActivateCoolingFan spindle-vfd.activate-cooling-fan => remora.output.04
 loadrt limit2 names=spindle-ramp
 loadrt near count=1
