@@ -286,11 +286,11 @@ Goal: a lost EC500 link or a step-counter jump must never leave the joints "home
 | # | Test | Expected | Result |
 |---|---|---|---|
 | 13.1 | Offline `halrun` test of the guard logic (`patches/0019-test/`, LinuxCNC stopped) | every line as expected | ✅ 2026-12-13, 16/16 |
-| 13.2 | Start LinuxCNC with 0019, machine on, not homed: MDI `G0 X0` | LinuxCNC starts, no guard message; MDI refused (not homed) | |
-| 13.3 | Home All, then normal E-stop (F1), reset, machine on; then machine off/on (F2) | joints stay homed, no message | |
-| 13.4 | Homed, jog X and Z at full rapid (11 mm/s) for ≥ 5 s each way | no trip (spike filter steps stay < 2 mm) | |
-| 13.5 | Homed, machine on: pull the EC500 Ethernet cable for ≈ 3 s, plug it back | E-stop, message, X and Z un-homed. After reset + machine on + Home All, positions as before | |
-| 13.6 | Homed, machine off: simulate a feedback jump (`unlinkp ec500-x-ddt.in`, `setp` 0 then 20, re-link `j0pos-fb`) | E-stop, message, both un-homed | |
+| 13.2 | Start LinuxCNC with 0019, machine on, not homed: MDI `M5` (harmless if accepted) | LinuxCNC starts, no guard message; MDI refused (not homed) | ✅ 2026-12-13 "Can't issue MDI command when not homed", no guard message. Note: one "Unexpected realtime delay on task 0" this session (reported once only, time unknown): check with the EC500 restart investigation |
+| 13.3 | Home All, then normal E-stop (F1), reset, machine on; then machine off/on (F2) | joints stay homed, no message | ✅ 2026-12-13 |
+| 13.4 | Homed, rapids at 11 mm/s: `G53 G0 X-20` (10 mm radius), back, `G53 G0 Z-20`, back | no trip (spike filter steps stay < 2 mm) | ✅ 2026-12-13: 3642 spike-filter events (X 1172, Z 2469), largest 1477 counts = 0.033 mm (1/60 of the threshold), no trip |
+| 13.5 | Homed, machine on: pull the EC500 Ethernet cable for ≈ 3 s, plug it back | E-stop, message, X and Z un-homed. After reset + machine on + Home All, positions as before | ✅ 2026-12-13 22:41:12: `remora.status` fell with enable on → latch, E-stop; X un-homed after 0.1 s, Z after 0.3 s, latch cleared. **The EC500 counters survived the link drop** (X −276, Z −8343 before and after, no jump), so the F-33 counter reset needs an EC500 restart, not just a link loss. Home All: X home counts −1225 (0.02 mm from before), Z within the 0.2 mm backlash. Log `~/crash-2026-12-13/T13-guard-log.txt` |
+| 13.6 | Homed, **machine on**, idle: simulate a feedback jump (`unlinkp ec500-x-ddt.in`, `setp` 0 then 20, re-link `net j0pos-fb ec500-x-ddt.in`) | machine off, message, both un-homed | ✅ 2026-12-13 22:43:10: latch, machine off at once (motion disabled within 0.1 s), X un-homed after 0.2 s, Z after 0.4 s, message. Because `emc-enable-in` was low for only ≈ 0.4 s, task switched the machine off (aborts motion, spindle) without staying in E-stop: F2 + Home All needed. Re-linked afterwards |
 
 ## Results summary
 

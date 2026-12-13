@@ -46,7 +46,7 @@ The exported copy has uncommitted changes: the Remora JSON step length went from
 | `[KINS]` | trivkins `coordinates=xz`, 2 joints | joint 0 = X, joint 1 = Z |
 | `[RS274NGC] RS274NGC_STARTUP_CODE` | `G7 G18 G21 G40 G90 G54` | Diameter mode at start (F-01, since `9c3d3fe`) |
 | `[EMCMOT] SERVO_PERIOD` | 1 000 000 ns (1 kHz) | No base thread (Remora does the stepping) |
-| `[TRAJ] NO_FORCE_HOMING` | 1 (0 after patch 0019) | 1: programs can run without homing (F-02). Patch 0019 sets 0: MDI and programs are refused until homed (F-33) |
+| `[TRAJ] NO_FORCE_HOMING` | 0 (patch 0019; was 1) | 1: programs can run without homing (F-02). Patch 0019 sets 0: MDI and programs are refused until homed (F-33) |
 | `[TRAJ] MAX_LINEAR_VELOCITY` | 11 mm/s | |
 | `[JOINT_0]` X | SCALE 44346.5 (patch 0004; was 44557), vel 11, acc 40, STEPGEN_MAXACCEL 440, limits −120…0 (joint max 0.5, patch 0007; HOME −0.05, patch 0008), FERROR 1.0 | |
 | `[JOINT_1]` Z | SCALE −44346.5 (patch 0004; was −44138), vel 11, acc 40, STEPGEN_MAXACCEL 440, BACKLASH 0.20 (patch 0005, nut play), limits −300…0 (joint max 0.5, patch 0007; HOME −0.05, patch 0008) | `[AXIS_Z] MAX_ACCELERATION` 40 (was 400, F-12) |

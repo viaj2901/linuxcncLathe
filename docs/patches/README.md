@@ -375,7 +375,7 @@ Rollback: flash the tag `as-flashed-2025-01-31` (`Lathe/STM32CubeIDE/Debug/Lathe
 
 ## 0019-ec500-link-guard-F33.patch
 
-EC500 link guard (F-33, also closes F-02). Status: **installed 2026-12-13**, live tests T-13 pending.
+EC500 link guard (F-33, also closes F-02). Status: **installed 2026-12-13** (`6e68a0f`), live tests T-13.2–13.6 passed the same day.
 
 | Change | File |
 |---|---|
@@ -393,3 +393,5 @@ Side effects of `NO_FORCE_HOMING = 0`: before homing, no MDI (including the pend
 Test: offline `halrun` test of the guard logic with stand-in signals (`0019-test/mk-guard-test.sh` builds the test HAL file, `0019-test/guard-run.sh` runs it; copied to `/tmp` on the Pi, runs only while LinuxCNC is stopped), then the live tests T-13.
 
 Offline test 2026-12-13 (LinuxCNC stopped): 16/16 lines as expected: normal E-stop no trip; link lost while enabled latches and holds E-stop, un-home only once motion is off, latch clears only when both joints are un-homed; X steps 0.03 and 1.47 mm no trip; X −17.53 mm and Z +14.63 mm jumps trip; jump while un-homed no trip; message shown once per trip.
+
+Live behaviour (T-13): link loss → E-stop (stays in E-stop until the link is back and F1 is pressed); feedback jump with the link up → `emc-enable-in` is low only ≈ 0.4 s, so task switches the machine off (abort, spindle off) rather than staying in E-stop. In both cases X and Z are un-homed within 0.5 s and the message is shown.
