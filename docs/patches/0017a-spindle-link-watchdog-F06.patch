@@ -1,0 +1,54 @@
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index 699d3f3..1f1ba41 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -40,7 +40,9 @@ net spindle-on <= spindle.0.on => spindle-vfd.spindle-on
+ 
+ net spindle-temperature <= spindle-vfd.temperature
+ net spindle-voltage <= spindle-vfd.input-volt
+-net spindle-fault <= spindle-vfd.fault => spindle.0.amp-fault-in
++# F-06 (patch 0017): the drive fault and the link watchdog both stop the machine.
++net spindle-fault <= spindle-vfd.fault => spindle-fault-or.in0
++net spindle-amp-fault <= spindle-fault-or.out => spindle.0.amp-fault-in
+ net spindle-output-power <= spindle-vfd.output-power
+ 
+ net spindle-fault-duration <= spindle-vfd.fault-duration
+@@ -55,4 +57,36 @@ net spindle-fault-software-error <= spindle-vfd.fault-software-error
+ net spindle-fault-driver-protection <= spindle-vfd.fault-driver-protection
+ 
+ #Send Ack fault
+-net user-request-enable <= iocontrol.0.user-request-enable	=> spindle-vfd.err-reset
+\ No newline at end of file
++net user-request-enable <= iocontrol.0.user-request-enable	=> spindle-vfd.err-reset
++
++# F-06 (patch 0017): spindle link watchdog.
++# stMcpDrive toggles spindle-vfd.heartbeat on every fresh status reply from the
++# drive (about 50-150 per second). If no toggle arrives for 0.5 s while the
++# spindle is on, spindle.0.amp-fault-in is raised: LinuxCNC switches the machine
++# off and shows the message below. This covers a lost serial link, a drive that
++# stops answering and a hung stMcpDrive. A normal reconnect takes 0.1-0.2 s.
++# Limit: the drive firmware has no command timeout, so with a dead link the
++# spindle itself keeps its last speed until the link returns (stMcpDrive then
++# sends Stop because spindle-on is off). Stop it with the 48 V switch or E-stop.
++loadrt edge names=spindle-hb-edge
++loadrt oneshot names=spindle-hb-alive
++loadrt not names=spindle-hb-dead
++loadrt and2 names=spindle-link-trip
++loadrt or2 names=spindle-fault-or
++loadrt message names=spindle-link-msg messages="Spindle drive link lost (no reply for 0.5 s) - machine switched off"
++addf spindle-hb-edge	servo-thread
++addf spindle-hb-alive	servo-thread
++addf spindle-hb-dead	servo-thread
++addf spindle-link-trip	servo-thread
++addf spindle-fault-or	servo-thread
++addf spindle-link-msg	servo-thread
++setp spindle-hb-edge.both		TRUE	# a pulse on every toggle
++setp spindle-hb-alive.width		0.5	# s without a toggle = link lost
++setp spindle-hb-alive.retriggerable	TRUE
++net spindle-heartbeat	spindle-vfd.heartbeat	=> spindle-hb-edge.in
++net spindle-hb-pulse	spindle-hb-edge.out	=> spindle-hb-alive.in
++net spindle-link-alive	spindle-hb-alive.out	=> spindle-hb-dead.in
++net spindle-link-dead	spindle-hb-dead.out	=> spindle-link-trip.in0
++net spindle-on					=> spindle-link-trip.in1
++net spindle-link-lost	spindle-link-trip.out	=> spindle-fault-or.in1 spindle-link-msg.trigger
++net spindle-link-ok	spindle-vfd.link-ok

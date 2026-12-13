@@ -332,3 +332,30 @@ Fixes the payload-length error seen once with 0014, where a 26-byte reply arrive
 Applied on the Pi on 2026-12-13 as commit `afa2257`. Rollback binaries in `bin/`: `stMcpDrive.0015` (diagnostic + reassembly), `.0014`, `.0013`, `.0010`. After the restart: `maxv` = 250, link up at the first attempt, bus 45 V.
 
 Source of the release build: the copy of `~/stMcp/LinuxcncMcp` built in `/tmp/f10d` (not persistent). The patches 0013, 0014, 0015 and 0016b together give the full change against `~/stMcp/LinuxcncMcp`.
+
+## 0017a-spindle-link-watchdog-F06.patch and 0017b-stMcpDrive-heartbeat-F06.patch
+
+Spindle link watchdog (F-06, T-08.9).
+
+| Change | File |
+|---|---|
+| New pins `spindle-vfd.heartbeat` (toggles on every fresh GetMotorValue reply, about 50–150/s) and `spindle-vfd.link-ok`. The library counts GetMotorValue replies (`mMotorValueCount`) | `stMcpDrive.c`, `lib/MotorControlProtocol/mcp/*/mcpManager.*` |
+| `edge` (both edges) → `oneshot` 0.5 s retriggerable = link alive. `not` + `and2` with `spindle-on` = link lost. `or2` with the drive fault → `spindle.0.amp-fault-in` (LinuxCNC switches the machine off). `message`: "Spindle drive link lost (no reply for 0.5 s) - machine switched off". The pyVCP fault LED still shows the drive fault only | `st-mcp-drive.hal` |
+
+Detects a lost serial link, a drive that stops answering, and a hung or killed `stMcpDrive`. There is no latch: the fault clears by itself when the spindle is off or the heartbeat returns. The machine stays off until the operator re-enables it.
+
+**Limit:** the drive firmware has no command timeout. With a dead link the spindle keeps its last speed until the link returns (then `stMcpDrive` sends Stop, because `spindle-on` is off after machine-off), or until the 48 V is switched off or E-stop is pressed. A firmware timeout (BldcDrive) would close this gap.
+
+Standalone `halrun` test of the HAL logic (2026-12-13), heartbeat toggled at 50 Hz by hand: spindle on without heartbeat → fault and message at once; heartbeat running → no fault; heartbeat stopped 0.3 s → no fault; stopped 0.7 s → fault and message; heartbeat back → fault clears; spindle off → no fault; drive fault alone → amp fault.
+
+Applied on the Pi on 2026-12-13: `linuxcncLathe` `27b3ffd` (HAL + `bin/stMcpDrive`, md5 `73299851…`; rollback `bin/stMcpDrive.0016`). Source committed in `~/stMcp`: library `e6e8ce2`, `LinuxcncMcp` `e6555f8` (not pushed yet).
+
+### 0017c and 0017d: start-up fixes for 0017
+
+LinuxCNC refused to start twice after 0017a (it stopped cleanly; nothing moved):
+- `0017c-watchdog-hal-order-fix.patch` (`01fbaf2`): `spindle-fault` was netted to `spindle-fault-or.in0` before `or2` was loaded. Both nets now sit after the `loadrt` block.
+- `0017d-watchdog-single-loadrt.patch` (`0c4c883`): `edge`, `oneshot`, `not` and `and2` are already loaded by the pendant Spindle-button logic (patch 0012), and a realtime component can be loaded only once. The watchdog instances are added to those `loadrt` lines in `lathe-remora-nv-mpg.hal`.
+
+The standalone `halrun` test loaded only the watchdog, so it caught neither problem.
+
+After 0017d (13:34:49): LinuxCNC up, link up, bus 46 V, `link-ok` TRUE, heartbeat toggling, `spindle-link-alive` TRUE, no fault. The pendant button nets are unchanged.

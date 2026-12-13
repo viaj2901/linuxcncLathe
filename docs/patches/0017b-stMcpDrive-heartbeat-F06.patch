@@ -1,0 +1,87 @@
+diff --git a/stMcpDrive.c b/stMcpDrive.c
+index 10e9948..d6d9615 100644
+--- a/stMcpDrive.c
++++ b/stMcpDrive.c
+@@ -89,6 +89,8 @@ typedef struct {
+     hal_bit_t   *activateCoolingFan;
+     hal_float_t *motorSpeedCmd;
+     hal_bit_t *fault;
++    hal_bit_t *heartbeat;   /* F-06: toggles on every fresh reply from the drive */
++    hal_bit_t *linkOk;      /* F-06: link connected */
+     hal_bit_t *faultDuration;
+     hal_bit_t *faultOverVoltage;
+     hal_bit_t *faultUnderVoltage;
+@@ -130,6 +132,8 @@ int hal_setup(int id, haldata_t *h, const char *name)
+     PIN(hal_pin_bit_newf(HAL_OUT, &(h->activateCoolingFan), id, "%s.activate-cooling-fan", name));
+     PIN(hal_pin_float_newf(HAL_OUT, &(h->motorSpeedCmd), id, "%s.motor-speed-cmd", name));
+     PIN(hal_pin_bit_newf(HAL_OUT, &(h->fault), id, "%s.fault", name));
++    PIN(hal_pin_bit_newf(HAL_OUT, &(h->heartbeat), id, "%s.heartbeat", name));
++    PIN(hal_pin_bit_newf(HAL_OUT, &(h->linkOk), id, "%s.link-ok", name));
+     PIN(hal_pin_bit_newf(HAL_OUT, &(h->faultDuration), id, "%s.fault-duration", name));
+     PIN(hal_pin_bit_newf(HAL_OUT, &(h->faultOverVoltage), id, "%s.fault-over-voltage", name));
+     PIN(hal_pin_bit_newf(HAL_OUT, &(h->faultUnderVoltage), id, "%s.fault-under-voltage", name));
+@@ -204,7 +208,7 @@ int main(int argc, char **argv)
+     for (int i = 1; i < argc; i++) {
+         if (0 == strcmp(argv[i], "-v")) verbose = 1;   /* "-n <name>" is accepted and ignored as before */
+     }
+-    printf("Start stMcpDriver.%s F-10 build 0016 (ASPEP pause 5 ms, timeout 100 ms, split replies joined)\n", verbose ? " (verbose)" : "");
++    printf("Start stMcpDriver.%s build 0017 (F-10 link fixes, F-06 heartbeat)\n", verbose ? " (verbose)" : "");
+ 
+     // create HAL component 
+     hal_comp_id = hal_init(modname);
+@@ -257,6 +261,7 @@ int main(int argc, char **argv)
+     ASPEP_LINK_STATE_TYPE previousLinkState = ALSE_IDLE;
+     struct timespec linkDownTime = {0, 0};
+     int linkDown = 0;
++    uint32_t lastMotorValueCount = 0U;
+ 
+     struct timespec previousTime = {0, 0}, tmpTime = {0, 0};
+ 
+@@ -306,6 +311,15 @@ int main(int argc, char **argv)
+             previousLinkState = linkState;
+         }
+ 
++        /* F-06 (patch 0017): heartbeat for the HAL link watchdog. It toggles
++         * only when a new status reply has arrived, so it stops if the link is
++         * down, the drive does not answer, or this program hangs. */
++        if (mMcpManager.mMotorValueCount != lastMotorValueCount) {
++            lastMotorValueCount = mMcpManager.mMotorValueCount;
++            *haldata->heartbeat = !(*haldata->heartbeat);
++        }
++        *haldata->linkOk = (ALSE_CONNECTED == linkState);
++
+ 
+         if (ALSE_CONNECTED == linkState) {
+             if(*haldata->spindle_on)
+diff --git a/lib/MotorControlProtocol/mcp/inc/mcpManager.h b/lib/MotorControlProtocol/mcp/inc/mcpManager.h
+index 28832f5..5d1de2f 100644
+--- a/lib/MotorControlProtocol/mcp/inc/mcpManager.h
++++ b/lib/MotorControlProtocol/mcp/inc/mcpManager.h
+@@ -44,6 +44,7 @@ typedef struct McpManager {
+ 
+     int32_t mSpeedRef;
+     McpMotorValueType mMotorValue;
++    uint32_t mMotorValueCount; /* F-06: +1 per GetMotorValue reply (heartbeat) */
+     bool mReadMotorValue;
+ 
+     AspepManagerType *mAspepManager;
+diff --git a/lib/MotorControlProtocol/mcp/src/mcpManager.c b/lib/MotorControlProtocol/mcp/src/mcpManager.c
+index eefb5b2..34f2ff5 100644
+--- a/lib/MotorControlProtocol/mcp/src/mcpManager.c
++++ b/lib/MotorControlProtocol/mcp/src/mcpManager.c
+@@ -250,6 +250,7 @@ MCP_ERROR_TYPE AnalyseResponse(McpManagerType *self, McpActionType *aAction) {
+             McpGetMotorValueMessageRetriveFromBuffer(
+                 &self->mMotorValue, responseMessage.payloadBuffer,
+                 responseMessage.payloadSize);
++            self->mMotorValueCount++;
+             self->mReadMotorValue = true;
+             break;
+         case MAE_START_MOTOR:
+@@ -322,6 +323,7 @@ int InitMcpManager(McpManagerType *aMcpManager) {
+     aMcpManager->mSpeedRef = 0;
+     // aMcpManager->mMotorValue
+     aMcpManager->mReadMotorValue = true;
++    aMcpManager->mMotorValueCount = 0U;
+ 
+     aMcpManager->mAspepPacketAction.mPayload = aMcpManager->mSendPayloadBuffer;
+     aMcpManager->mAspepPacketAction.mResponsePayload =

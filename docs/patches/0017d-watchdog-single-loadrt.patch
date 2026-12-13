@@ -1,0 +1,39 @@
+diff --git a/lathe-remora-nv-mpg.hal b/lathe-remora-nv-mpg.hal
+index de17a8a..47be8ac 100644
+--- a/lathe-remora-nv-mpg.hal
++++ b/lathe-remora-nv-mpg.hal
+@@ -73,10 +73,12 @@
+ 	# Spindle button toggle (patch 0012). The decision is taken only on the rising edge of the button,
+ 	# from the spindle state at that instant, so holding the button while the spindle starts cannot stop it.
+ 	# Each request is stretched to 200 ms so the user-space halui (polling) sees it.
+-	loadrt edge names=mpg-sp-edge
+-	loadrt not names=mpg-sp-not
+-	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and
+-	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os
++	# A realtime component can be loaded only once: these lines also create the
++	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017).
++	loadrt edge names=mpg-sp-edge,spindle-hb-edge
++	loadrt not names=mpg-sp-not,spindle-hb-dead
++	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip
++	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os,spindle-hb-alive
+ 	addf mpg-sp-edge		servo-thread
+ 	addf mpg-sp-not			servo-thread
+ 	addf mpg-sp-start-and	servo-thread
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index e3b95c3..b64510b 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -68,10 +68,9 @@ net user-request-enable <= iocontrol.0.user-request-enable	=> spindle-vfd.err-re
+ # Limit: the drive firmware has no command timeout, so with a dead link the
+ # spindle itself keeps its last speed until the link returns (stMcpDrive then
+ # sends Stop because spindle-on is off). Stop it with the 48 V switch or E-stop.
+-loadrt edge names=spindle-hb-edge
+-loadrt oneshot names=spindle-hb-alive
+-loadrt not names=spindle-hb-dead
+-loadrt and2 names=spindle-link-trip
++# edge, oneshot, not and and2 instances (spindle-hb-edge, spindle-hb-alive,
++# spindle-hb-dead, spindle-link-trip) are loaded in lathe-remora-nv-mpg.hal:
++# each realtime component can be loaded only once.
+ loadrt or2 names=spindle-fault-or
+ loadrt message names=spindle-link-msg messages="Spindle drive link lost (no reply for 0.5 s) - machine switched off"
+ addf spindle-hb-edge	servo-thread

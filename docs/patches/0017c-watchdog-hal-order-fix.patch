@@ -1,0 +1,24 @@
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index 1f1ba41..e3b95c3 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -40,9 +40,9 @@ net spindle-on <= spindle.0.on => spindle-vfd.spindle-on
+ 
+ net spindle-temperature <= spindle-vfd.temperature
+ net spindle-voltage <= spindle-vfd.input-volt
+-# F-06 (patch 0017): the drive fault and the link watchdog both stop the machine.
+-net spindle-fault <= spindle-vfd.fault => spindle-fault-or.in0
+-net spindle-amp-fault <= spindle-fault-or.out => spindle.0.amp-fault-in
++# F-06 (patch 0017): the drive fault goes to spindle.0.amp-fault-in through
++# spindle-fault-or, together with the link watchdog (see the end of this file).
++net spindle-fault <= spindle-vfd.fault
+ net spindle-output-power <= spindle-vfd.output-power
+ 
+ net spindle-fault-duration <= spindle-vfd.fault-duration
+@@ -89,4 +89,6 @@ net spindle-link-alive	spindle-hb-alive.out	=> spindle-hb-dead.in
+ net spindle-link-dead	spindle-hb-dead.out	=> spindle-link-trip.in0
+ net spindle-on					=> spindle-link-trip.in1
+ net spindle-link-lost	spindle-link-trip.out	=> spindle-fault-or.in1 spindle-link-msg.trigger
++net spindle-fault				=> spindle-fault-or.in0
++net spindle-amp-fault	spindle-fault-or.out	=> spindle.0.amp-fault-in
+ net spindle-link-ok	spindle-vfd.link-ok

@@ -7,7 +7,7 @@ Severity: **S** = safety · **A** = can break parts or the machine · **B** = fu
 | ID | Sev | Area | Finding | Status |
 |---|---|---|---|---|
 | F-04 | S | Safety | No physical E-stop; machine enable depends only on Remora comms | open |
-| F-06 | S | Spindle | Spindle keeps running if LinuxCNC, USB or `stMcpDrive` stops | open |
+| F-06 | S | Spindle | Spindle keeps running if LinuxCNC, USB or `stMcpDrive` stops | **partly fixed** by patch 0017 (T-08.9a/b, 2026-12-13): LinuxCNC now detects a lost link or a hung `stMcpDrive` within 0.5 s, shows a message and switches the machine off. Still open: the drive firmware has no command timeout, so the spindle keeps its last speed until the link returns (14.9 s in T-08.9b) or the 48 V / E-stop is used. Fix: a timeout in `BldcDrive` (stop the motor if no MCP request for e.g. 0.5 s) |
 | F-05 | S | HAL | Home switches are at the + end but wired to `neg-lim-sw-in` | **fixed + verified** (`9c3d3fe`; X and Z trip as max hard limit) |
 | F-03 | A | Wiring | G214 step/dir common and XP-/XD- to GND need checking | verify |
 | F-09 | B | Power | Shunt trips at 48.3 V (schematic); bus measured 47.89 V, only 0.4 V margin | not conducting at idle ✅; measure real trip (T-01.4) |
