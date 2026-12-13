@@ -39,9 +39,9 @@
 	# In position mode the axis will move exactly jog-scale
 	# units for each count, regardless of how long that might take
 	
-	setp axis.x.jog-vel-mode 0
+	setp axis.x.jog-vel-mode 1	# T-11: velocity mode, the axis stops when the wheel stops
 #	setp axis.y.jog-vel-mode 0
-	setp axis.z.jog-vel-mode 0
+	setp axis.z.jog-vel-mode 1	# T-11: velocity mode, the axis stops when the wheel stops
 	
 	# The output from the mux4 is sent to each axis jog scale
 	net mpg-scale <= nvmpg.mpg-scale
@@ -65,3 +65,8 @@
 	net encoder-counts => axis.x.jog-counts
 #	net encoder-counts => axis.y.jog-counts
 	net encoder-counts => axis.z.jog-counts
+
+	# T-11 pendant buttons (owner's choice 2026-12-13): Home -> Home All, Spindle -> M3 S100.
+	# Spindle, Home, GotoZ, Zero, 1/2 = NVMPGinput 2, 4, 5, 6, 7; GotoZ, Zero and 1/2 are left unassigned.
+	net mpg-btn-home		remora.NVMPGinput.4		=> halui.home-all
+	net mpg-btn-spindle		remora.NVMPGinput.2		=> halui.mdi-command-00
