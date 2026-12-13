@@ -291,6 +291,8 @@ Goal: a lost EC500 link or a step-counter jump must never leave the joints "home
 | 13.4 | Homed, rapids at 11 mm/s: `G53 G0 X-20` (10 mm radius), back, `G53 G0 Z-20`, back | no trip (spike filter steps stay < 2 mm) | ✅ 2026-12-13: 3642 spike-filter events (X 1172, Z 2469), largest 1477 counts = 0.033 mm (1/60 of the threshold), no trip |
 | 13.5 | Homed, machine on: pull the EC500 Ethernet cable for ≈ 3 s, plug it back | E-stop, message, X and Z un-homed. After reset + machine on + Home All, positions as before | ✅ 2026-12-13 22:41:12: `remora.status` fell with enable on → latch, E-stop; X un-homed after 0.1 s, Z after 0.3 s, latch cleared. **The EC500 counters survived the link drop** (X −276, Z −8343 before and after, no jump), so the F-33 counter reset needs an EC500 restart, not just a link loss. Home All: X home counts −1225 (0.02 mm from before), Z within the 0.2 mm backlash. Log `~/crash-2026-12-13/T13-guard-log.txt` |
 | 13.6 | Homed, **machine on**, idle: simulate a feedback jump (`unlinkp ec500-x-ddt.in`, `setp` 0 then 20, re-link `net j0pos-fb ec500-x-ddt.in`) | machine off, message, both un-homed | ✅ 2026-12-13 22:43:10: latch, machine off at once (motion disabled within 0.1 s), X un-homed after 0.2 s, Z after 0.4 s, message. Because `emc-enable-in` was low for only ≈ 0.4 s, task switched the machine off (aborts motion, spindle) without staying in E-stop: F2 + Home All needed. Re-linked afterwards |
+| 13.7 | After 0019b (0.5 mm): rapids as 13.4 | no trip | ✅ 2026-12-13: 3771 spike-filter events, largest 1473 counts = 0.033 mm, no trip |
+| 13.8 | After 0019b, homed, machine on: simulated X jumps of 0.3 mm then 1.0 mm (as 13.6) | 0.3 mm: no trip; 1.0 mm: machine off, message, both un-homed | ✅ 2026-12-13 |
 
 ## Results summary
 

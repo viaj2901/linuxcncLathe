@@ -395,3 +395,11 @@ Test: offline `halrun` test of the guard logic with stand-in signals (`0019-test
 Offline test 2026-12-13 (LinuxCNC stopped): 16/16 lines as expected: normal E-stop no trip; link lost while enabled latches and holds E-stop, un-home only once motion is off, latch clears only when both joints are un-homed; X steps 0.03 and 1.47 mm no trip; X −17.53 mm and Z +14.63 mm jumps trip; jump while un-homed no trip; message shown once per trip.
 
 Live behaviour (T-13): link loss → E-stop (stays in E-stop until the link is back and F1 is pressed); feedback jump with the link up → `emc-enable-in` is low only ≈ 0.4 s, so task switches the machine off (abort, spindle off) rather than staying in E-stop. In both cases X and Z are un-homed within 0.5 s and the message is shown.
+
+### 0019b-guard-threshold-0.5mm.patch
+
+Installed 2026-12-13 (`d56a856`, applied live with `halcmd setp`, no restart). Jump threshold 2 mm → **0.5 mm** per 1 ms servo period (`wcomp` ±500 mm/s on X and Z).
+
+Why: F-33 root cause is a 48 V power cycle (the EC500 is fed from the 48 V bus). If that happens while LinuxCNC is in E-stop, the Pi is not polling the EC500 and does not see the link loss; the restart is only caught on E-stop reset through the counter jump, which equals the distance between the tool and where the EC500 last started. With 0.5 mm, an undetected frame shift is at most 0.5 mm. Margin over the largest normal step (0.033 mm) ≈ 15×.
+
+Tests: T-13.7, T-13.8.

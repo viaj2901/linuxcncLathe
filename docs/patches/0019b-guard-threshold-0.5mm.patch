@@ -1,0 +1,30 @@
+diff --git a/ec500-link-guard.hal b/ec500-link-guard.hal
+index 26bc83c..d5c7499 100644
+--- a/ec500-link-guard.hal
++++ b/ec500-link-guard.hal
+@@ -9,8 +9,8 @@
+ #   a) remora.status falls while remora.enable is still on (Ethernet ERROR, bad
+ #      payload, EC500 E-stop). A normal E-stop or machine-off first drops
+ #      remora.enable, so it does not trigger this.
+-#   b) pos-fb of X or Z jumps more than 2 mm in one 1 ms servo period
+-#      (|ddt| >= 2000 mm/s; MAX_VELOCITY is 11 mm/s, the largest normal step
++#   b) pos-fb of X or Z jumps 0.5 mm or more in one 1 ms servo period
++#      (|ddt| >= 500 mm/s, patch 0019b, was 2 mm; MAX_VELOCITY is 11 mm/s, the largest normal step
+ #      seen in the logs is about 1400 counts = 0.03 mm).
+ # While latched: emc-enable-in is held off (E-stop) and the message below is shown.
+ # As soon as motion is disabled, halui un-homes both joints; when neither joint
+@@ -50,10 +50,10 @@ net ec500-status-fell	ec500-status-fall.out	=> ec500-loss-and.in0
+ net user-enable-out			=> ec500-loss-and.in1
+ 
+ # b) position feedback jump
+-setp ec500-x-win.min	-2000
+-setp ec500-x-win.max	 2000
+-setp ec500-z-win.min	-2000
+-setp ec500-z-win.max	 2000
++setp ec500-x-win.min	-500
++setp ec500-x-win.max	 500
++setp ec500-z-win.min	-500
++setp ec500-z-win.max	 500
+ net j0pos-fb				=> ec500-x-ddt.in
+ net j1pos-fb				=> ec500-z-ddt.in
+ net ec500-x-vel		ec500-x-ddt.out		=> ec500-x-win.in

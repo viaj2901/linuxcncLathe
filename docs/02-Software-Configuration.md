@@ -61,7 +61,7 @@ The exported copy has uncommitted changes: the Remora JSON step length went from
 | `user-request-enable` | iocontrol.0.user-request-enable → remora.reset, spindle-vfd.err-reset | Reset Remora and spindle faults when the user turns the machine on |
 | `remora-status` | remora.status → iocontrol.0.emc-enable-in, nvmpg.comms-status | **Only** E-stop chain: Remora comms OK |
 | `ec500-enable-ok` (patch 0019) | ec500-enable-and.out → iocontrol.0.emc-enable-in | E-stop chain after 0019: `remora-status` AND no un-cleared EC500 link/position loss (`ec500-link-guard.hal`, F-33) |
-| `ec500-lost` / `ec500-unhome` (patch 0019) | ec500-lost-latch.out → message; ec500-unhome-and.out → halui.joint.0/1.unhome | Latched on link loss while enabled or a pos-fb jump ≥ 2 mm in 1 ms; un-homes X and Z once motion is disabled |
+| `ec500-lost` / `ec500-unhome` (patch 0019) | ec500-lost-latch.out → message; ec500-unhome-and.out → halui.joint.0/1.unhome | Latched on link loss while enabled or a pos-fb jump ≥ 0.5 mm in 1 ms (0019b; was 2 mm); un-homes X and Z once motion is disabled |
 | `j0pos-cmd` / `j0pos-fb` / `j0enable` | joint.0 ↔ remora.joint.0 | X position loop (Remora PGAIN 10) |
 | `j1pos-cmd` / `j1pos-fb` / `j1enable` | joint.1 ↔ remora.joint.1 | Z |
 | `both-home-x` | remora.input.13 → joint.0.home-sw-in, joint.0.**pos**-lim-sw-in, pyvcp.x-limit-switch | F-05 fixed |
