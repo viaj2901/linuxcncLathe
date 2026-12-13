@@ -100,15 +100,6 @@
 	{
 	"Thread": "Servo",
 	"Type": "Digital Pin",
-		"Comment":			"IN01",
-		"Pin":				"P3_25",
-		"Mode":				"Input",
-		"Data Bit":			4,
-		"Invert":			"True"
-	},
-	{
-	"Thread": "Servo",
-	"Type": "Digital Pin",
 		"Comment":			"IN02",
 		"Pin":				"P4_13",
 		"Mode":				"Input",

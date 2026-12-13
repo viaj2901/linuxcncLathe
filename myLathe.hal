@@ -2,7 +2,7 @@ net spindle-on => nvmpg.spindle-on
 
 
 net spindle-position encoder.3.position => spindle.0.revs
-#net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable
+net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable   # F-08: G33/G76 sync
 
 net spindle-speed-from-vfd => nvmpg.spindle-rpm
 

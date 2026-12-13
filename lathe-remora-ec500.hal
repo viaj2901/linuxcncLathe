@@ -69,5 +69,7 @@ setp encoder.3.position-scale -80.000000 #20ppr x 4 quadrature; negative so M3 (
 # connect the hal encoder to linuxcnc
 net encoder-count <= remora.PV.0 => encoder.3.raw_count
 #
-#net encoder-phaseZ <= remora.input.1 => encoder.1.phase-Z
+# F-08/F-15: the QDC module raises data bit 4 for 3 servo periods at the index and latches the count;
+# the IN01 digital-pin module that also wrote bit 4 was removed from the Remora JSON.
+net encoder-phaseZ <= remora.input.04 => encoder.3.phase-Z
 
