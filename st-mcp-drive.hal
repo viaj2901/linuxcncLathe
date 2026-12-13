@@ -68,10 +68,9 @@ net user-request-enable <= iocontrol.0.user-request-enable	=> spindle-vfd.err-re
 # Limit: the drive firmware has no command timeout, so with a dead link the
 # spindle itself keeps its last speed until the link returns (stMcpDrive then
 # sends Stop because spindle-on is off). Stop it with the 48 V switch or E-stop.
-loadrt edge names=spindle-hb-edge
-loadrt oneshot names=spindle-hb-alive
-loadrt not names=spindle-hb-dead
-loadrt and2 names=spindle-link-trip
+# edge, oneshot, not and and2 instances (spindle-hb-edge, spindle-hb-alive,
+# spindle-hb-dead, spindle-link-trip) are loaded in lathe-remora-nv-mpg.hal:
+# each realtime component can be loaded only once.
 loadrt or2 names=spindle-fault-or
 loadrt message names=spindle-link-msg messages="Spindle drive link lost (no reply for 0.5 s) - machine switched off"
 addf spindle-hb-edge	servo-thread

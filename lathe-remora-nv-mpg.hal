@@ -73,10 +73,12 @@
 	# Spindle button toggle (patch 0012). The decision is taken only on the rising edge of the button,
 	# from the spindle state at that instant, so holding the button while the spindle starts cannot stop it.
 	# Each request is stretched to 200 ms so the user-space halui (polling) sees it.
-	loadrt edge names=mpg-sp-edge
-	loadrt not names=mpg-sp-not
-	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and
-	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os
+	# A realtime component can be loaded only once: these lines also create the
+	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017).
+	loadrt edge names=mpg-sp-edge,spindle-hb-edge
+	loadrt not names=mpg-sp-not,spindle-hb-dead
+	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip
+	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os,spindle-hb-alive
 	addf mpg-sp-edge		servo-thread
 	addf mpg-sp-not			servo-thread
 	addf mpg-sp-start-and	servo-thread
