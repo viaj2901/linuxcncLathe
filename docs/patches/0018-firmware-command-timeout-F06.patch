@@ -1,0 +1,71 @@
+From 246ca067218c0d49119d7686f3532c842e988cfe Mon Sep 17 00:00:00 2001
+From: Joel Viau <joel.viau@hotmail.ca>
+Date: Sun, 13 Dec 2026 08:45:15 -0500
+Subject: [PATCH] F-06: MCP command timeout - stop the motor after 0.5 s
+ without a packet from the host
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Lathe/Src/mc_tasks.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/Lathe/Src/mc_tasks.c b/Lathe/Src/mc_tasks.c
+index e7e0b21..d9daf32 100644
+--- a/Lathe/Src/mc_tasks.c
++++ b/Lathe/Src/mc_tasks.c
+@@ -36,10 +36,14 @@
+ #include "mc_app_hooks.h"
+ 
+ /* USER CODE BEGIN Includes */
++#include "mc_config.h" /* Mci[]: lathe F-06 command timeout */
+ 
+ /* USER CODE END Includes */
+ 
+ /* USER CODE BEGIN Private define */
++/* Lathe F-06: stop the motor if no MCP packet arrives for 0.5 s while it is
++ * driven. Counted in Medium Frequency Task ticks (1 ms at 1 kHz). */
++#define MCP_CMD_TIMEOUT_TICKS ((uint16_t)(MEDIUM_FREQUENCY_TASK_RATE / 2U))
+ /* Private define ------------------------------------------------------------*/
+ /* Un-Comment this macro define in order to activate the smooth
+    braking action on over voltage */
+@@ -63,6 +67,8 @@ static volatile uint8_t bMCBootCompleted = ((uint8_t)0);
+                                       * ((uint32_t)PWM_PERIOD_CYCLES2 / 2U))
+ 
+ /* USER CODE BEGIN Private Variables */
++static uint16_t hMcpSilenceTicks = 0U;       /* MF ticks since the last MCP packet */
++volatile uint32_t wMcpTimeoutStops = 0U;     /* stop requests issued by the timeout (read with the J-Link) */
+ 
+ /* USER CODE END Private Variables */
+ 
+@@ -203,6 +209,28 @@ __weak void MC_RunMotorControlTasks(void)
+       }
+ 
+       /* USER CODE BEGIN MC_Scheduler 1 */
++      /* Lathe F-06: command timeout. The host (stMcpDrive on the LinuxCNC Pi)
++       * sends about 60 packets per second (one every 16 ms), so 0.5 s of silence means the link
++       * or the host is lost. Stop the motor, as a host Stop command would. It
++       * restarts only on a new Start command from the host. */
++      if (0U != MCP_Over_UartA.rxBuffer) /* a packet was processed in this tick */
++      {
++        hMcpSilenceTicks = 0U;
++      }
++      else if (hMcpSilenceTicks < MCP_CMD_TIMEOUT_TICKS)
++      {
++        hMcpSilenceTicks++;
++      }
++      else
++      {
++        MCI_State_t mcpTimeoutState = MCI_GetSTMState(&Mci[M1]);
++        if ((IDLE != mcpTimeoutState) && (STOP != mcpTimeoutState) && (WAIT_STOP_MOTOR != mcpTimeoutState)
++            && (FAULT_NOW != mcpTimeoutState) && (FAULT_OVER != mcpTimeoutState))
++        {
++          (void)MCI_StopMotor(&Mci[M1]);
++          wMcpTimeoutStops++;
++        }
++      }
+ 
+       /* USER CODE END MC_Scheduler 1 */
+ 
+-- 
+2.44.0.windows.1
+

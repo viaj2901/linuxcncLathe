@@ -359,3 +359,16 @@ LinuxCNC refused to start twice after 0017a (it stopped cleanly; nothing moved):
 The standalone `halrun` test loaded only the watchdog, so it caught neither problem.
 
 After 0017d (13:34:49): LinuxCNC up, link up, bus 46 V, `link-ok` TRUE, heartbeat toggling, `spindle-link-alive` TRUE, no fault. The pendant button nets are unchanged.
+
+## 0018: firmware command timeout (F-06), BldcDrive
+
+Status: **flashed 2026-12-13** with the J-Link (verify OK). The flash read just before writing (`0018-firmware/before-f06.bin`) is SHA-256 `75e7a4d8…3ced64`, the verified as-flashed firmware. After restart: `wMcpTimeoutStops` = 0, `hMcpSilenceTicks` = 500 (no host connected, motor idle). Earlier status: prepared, not flashed. `BldcDrive` branch `f06-command-timeout` (local, not pushed), patch `0018-firmware-command-timeout-F06.patch`, build in `0018-firmware/` (`Lathe-f06.bin`, 36440 bytes, SHA-256 `6004dd7c…f378`).
+
+Change (`Lathe/Src/mc_tasks.c`, USER CODE sections only, so CubeMX/MC Workbench regeneration keeps it):
+- In the Medium Frequency Task (1 kHz), right after the MCP packet handling: count the ticks with no MCP packet.
+- After 500 ticks (0.5 s), if the motor is driven (not IDLE, STOP, WAIT_STOP_MOTOR or a fault state), call `MCI_StopMotor()`, the same function the host Stop command uses. `wMcpTimeoutStops` counts these stop requests (readable with the J-Link at `0x2000069C`).
+- The motor restarts only on a new Start command from the host.
+
+Margin: `stMcpDrive` sends about 62 requests per second (one every 16 ms; measured on the Pi: 11 101 in 180 s); the longest normal gap is one 100 ms host timeout plus retry. 0.5 s matches the LinuxCNC watchdog of patch 0017.
+
+Rollback: flash the tag `as-flashed-2025-01-31` (`Lathe/STM32CubeIDE/Debug/Lathe.elf`, SHA-256 `75e7a4d8…3ced64`). The flash script also saves the flash content before writing (`C:\Users\Public\jlink\before-f06.bin`).
