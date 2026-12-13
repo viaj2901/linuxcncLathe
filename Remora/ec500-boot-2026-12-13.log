@@ -1,0 +1,600 @@
+
+Remora RT1052 starting
+
+Initializing PHY...
+
+## Entering SETUP state
+
+
+1. Loading JSON configuration file from Flash memory
+
+
+
+2. Parsing JSON configuration file
+Config deserialisation - Deserialization succeeded
+
+3. Board Type: EC500
+
+4. Configuring threads
+Creating timer ISR thread 40000
+Creating timer ISR thread 1000
+Creating DMA thread 500000
+
+5. Loading modules
+
+Creating a std module
+Creating an Ethernet communication monitoring module
+Creating Pin @
+  port = GPIO3
+  pin = 0
+
+DMA thread object
+
+X - Joint 0 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 22
+Creating Pin @
+  port = GPIO1
+  pin = 17
+
+DMA thread object
+
+Y - Joint 1 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 24
+Creating Pin @
+  port = GPIO1
+  pin = 31
+
+DMA thread object
+
+Z - Joint 2 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 18
+Creating Pin @
+  port = GPIO1
+  pin = 25
+
+DMA thread object
+
+A - Joint 3 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 27
+Creating Pin @
+  port = GPIO1
+  pin = 21
+
+DMA thread object
+
+B - Joint 4 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 16
+Creating Pin @
+  port = GPIO1
+  pin = 23
+
+DMA thread object
+
+C - Joint 5 step generator
+
+Creating a std module
+Creating Pin @
+  port = GPIO1
+  pin = 20
+Creating Pin @
+  port = GPIO1
+  pin = 19
+
+Servo thread object
+
+FHA
+Make Digital Input at pin P3_26
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 26
+
+Servo thread object
+
+FHB
+Make Digital Input at pin P4_30
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 30
+
+Servo thread object
+
+SRO
+Make Digital Input at pin P3_22
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 22
+
+Servo thread object
+
+SRJ
+Make Digital Input at pin P4_24
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 24
+
+Servo thread object
+
+IN02
+Make Digital Input at pin P4_13
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 13
+
+Servo thread object
+
+IN03
+Make Digital Input at pin P4_14
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 14
+
+Servo thread object
+
+IN04
+Make Digital Input at pin P3_24
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 24
+
+Servo thread object
+
+IN05
+Make Digital Input at pin P3_18
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 18
+
+Servo thread object
+
+IN06
+Make Digital Input at pin P4_31
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 31
+
+Servo thread object
+
+IN07
+Make Digital Input at pin P4_27
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 27
+
+Servo thread object
+
+IN08
+Make Digital Input at pin P3_21
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 21
+
+Servo thread object
+
+IN09
+Make Digital Input at pin P3_19
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 19
+
+Servo thread object
+
+IN10
+Make Digital Input at pin P3_20
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 20
+
+Servo thread object
+
+IN11
+Make Digital Input at pin P4_00
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 0
+
+Servo thread object
+
+IN12
+Make Digital Input at pin P3_23
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 23
+
+Servo thread object
+
+IN13
+Make Digital Input at pin P4_28
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 28
+
+Servo thread object
+
+IN14
+Make Digital Input at pin P4_15
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 15
+
+Servo thread object
+
+IN15
+Make Digital Input at pin P4_25
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 25
+
+Servo thread object
+
+IN16
+Make Digital Input at pin P4_09
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 9
+
+Servo thread object
+
+WHA
+Make Digital Input at pin P3_16
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 16
+
+Servo thread object
+
+WHB
+Make Digital Input at pin P3_17
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 17
+
+Servo thread object
+
+TX/BIN
+Make Digital Input at pin P4_26
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 26
+
+Servo thread object
+
+RX/CIN
+Make Digital Input at pin P4_23
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 23
+
+Servo thread object
+
+XIN
+Make Digital Input at pin P4_22
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 22
+
+Servo thread object
+
+YIN
+Make Digital Input at pin P4_21
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 21
+
+Servo thread object
+
+ZIN
+Make Digital Input at pin P4_20
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 20
+
+Servo thread object
+
+AIN
+Make Digital Input at pin P4_19
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 19
+
+Servo thread object
+
+X100IN
+Make Digital Input at pin P4_18
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 18
+
+Servo thread object
+
+X10IN
+Make Digital Input at pin P4_17
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 17
+
+Servo thread object
+
+EP
+Make Digital Input at pin P4_16
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 16
+
+Servo thread object
+
+INDEX
+Make Digital Input at pin P3_27
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 27
+
+Servo thread object
+
+OT01
+Make Digital Output at pin P3_12
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 12
+
+Servo thread object
+
+OT02
+Make Digital Output at pin P3_13
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 13
+
+Servo thread object
+
+OT03
+Make Digital Output at pin P4_07
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 7
+
+Servo thread object
+
+OT04
+Make Digital Output at pin P4_08
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 8
+
+Servo thread object
+
+OT05
+Make Digital Output at pin P4_06
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 6
+
+Servo thread object
+
+OT06
+Make Digital Output at pin P3_15
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 15
+
+Servo thread object
+
+OT07
+Make Digital Output at pin P4_05
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 5
+
+Servo thread object
+
+OT08
+Make Digital Output at pin P3_14
+
+Creating a std module
+Creating Pin @
+  port = GPIO3
+  pin = 14
+
+Servo thread object
+
+OT09
+Make Digital Output at pin P4_12
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 12
+
+Servo thread object
+
+OT10
+Make Digital Output at pin P4_03
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 3
+
+Servo thread object
+
+OT11
+Make Digital Output at pin P4_11
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 11
+
+Servo thread object
+
+OT12
+Make Digital Output at pin P4_02
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 2
+
+Servo thread object
+
+OT13
+Make Digital Output at pin P4_10
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 10
+
+Servo thread object
+
+OT14
+Make Digital Output at pin P4_01
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 1
+
+Servo thread object
+
+OT15
+Make Digital Output at pin P4_04
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 4
+
+Servo thread object
+
+OT16
+Make Digital Output at pin P4_29
+
+Creating a std module
+Creating Pin @
+  port = GPIO4
+  pin = 29
+
+Base thread object
+QDC Encoder A-IN02 B-IN03 I-IN01
+Index GPIO Pin Number: GPIO3_25
+  Quadrature Encoder has index at pin P3_25
+
+Creating a std module
+Registering interrupt for interrupt number = 85
+
+Servo thread object
+
+NVMPG
+
+Creating a std module
+Creating NVMPG module
+
+## Entering START state
+
+Starting the BASE thread
+Registering interrupt for interrupt number = 100
+	configuring Timer 1
+	timer started
+
+Starting the SERVO thread
+Registering interrupt for interrupt number = 101
+	configuring Timer 2
+	timer started
+
+## Entering IDLE state
