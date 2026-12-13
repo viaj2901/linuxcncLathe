@@ -206,7 +206,7 @@ Apply F-05 (pos-lim) before this test.
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 8.0 | Optional: read back the STM32 flash with J-Link (`savebin flash.bin 0x08000000 0x20000`) and compare with `arm-none-eabi-objcopy -O binary Lathe.elf` | identical, so the flashed build = `BldcDrive` | |
+| 8.0 | Optional: read back the STM32 flash with J-Link (`savebin flash.bin 0x08000000 0x20000`) and compare with `arm-none-eabi-objcopy -O binary Lathe.elf` | identical, so the flashed build = `BldcDrive` | ✅ 2026-12-13. (1) Rebuilt `BldcDrive/Lathe` from source (STM32CubeCLT 1.16.0, GCC 12.3.rel1.20240612, the same version recorded in the ELF): image byte-identical to `Debug/Lathe.elf` of 2025-01-31. (2) J-Link V8.10 (Windows, J-Link detached from WSL), connect without reset or halt, `savebin` 0x08000000, 0x8E00 bytes (the ELF image size): **byte-identical**, SHA-256 `75e7a4d8…3ced64` for all three. Reset vector 0x080009B5 = ELF entry. Option bytes `FLASH_OPTR` 0xFFFFFEAA: RDP level 0 (no read protection). LinuxCNC was not running |
 | 8.1 | Start LinuxCNC, look in the terminal / `~/linuxcnc_print.txt` | "Port open", link state → CONNECTED | ❌ 2026-12-11: no byte received. ✅ 2026-12-12 after re-plugging + Pi reboot: probe 5/5 replies `05 C3 00 60`, `stMcpDrive` connected |
 | 8.2 | pyVCP shows Voltage ≈ 48, Temp ≈ ambient, no fault LED | – | ✅ 46 V (meter 47.89 V, drive reads ≈ 4 % low, 1 V steps), 23 °C, error 0, status 0 (IDLE) |
 | 8.3 | **Pole-pair check (F-07)**: M3 S300 | drive `spindle-RPM` ≈ 300 **and** encoder ≈ 300. If the encoder shows ≈ 600, POLE_PAIR_NUM must be 4 | ✅ 2026-12-12: drive 300, encoder 302 (402.7 counts/s), motor 600. S100: encoder 100.9 rpm. No-load power 12 W @ S100, 38 W @ S300 |

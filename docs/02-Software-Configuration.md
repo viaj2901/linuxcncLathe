@@ -115,7 +115,7 @@ The last boot log (`tmp/EMC500Output.txt`) shows the lathe JSON loaded: QDC modu
 
 | Item | Value | Source |
 |---|---|---|
-| **Production source** | `7.3.6-BLDCFirmware/BldcDrive/Lathe` (STM32CubeIDE project, Workbench `BldcDrive/Lathe.stwb6`). Last source change `main.c` 2025-01-31 19:23; `STM32CubeIDE/Debug/Lathe.elf` built 19:24, and no source file is newer than the ELF. Presumed flashed (confirm by flash read-back, T-08.0). Git repo has no commits yet | 2026-12-11 |
+| **Production source** | `7.3.6-BLDCFirmware/BldcDrive/Lathe` (STM32CubeIDE project, Workbench `BldcDrive/Lathe.stwb6`). Last source change `main.c` 2025-01-31 19:23; `STM32CubeIDE/Debug/Lathe.elf` built 19:24, and no source file is newer than the ELF. **Confirmed flashed** (T-08.0, 2026-12-13): source → ELF and ELF → chip flash are byte-identical, image 36 352 bytes, SHA-256 `75e7a4d8…3ced64`. The build links with an absolute path to `C:\Users\John Doe\Documents\Lathe\BldcDrive\…\STM32G071KBUX_FLASH.ld`: a second copy of the project (identical linker script and ELF). Neither copy's git repo has any commits | 2026-12-11, 2026-12-13 |
 | Experimental copy | `7.3.6-BLDCFirmware/Spindle/Spindle` (CMake, 2025-01-25): adds Scrutiny debug and open-loop modes; speed PID Kp 8124 / KIDIV 1024; **POLE_PAIR_NUM 8 (wrong)**. Not for production | 2026-12-11 |
 | MCU / SDK | STM32G071KB, X-CUBE-MCSDK 6.3 FOC, STM32CubeIDE (production) / CMake + VS Code (experimental), J-Link | `BldcDrive/Lathe` |
 | Control | Speed mode, Hall sensors 120°, `HALL_PHASE_SHIFT` 305° | `pmsm_motor_parameters.h` |

@@ -180,7 +180,7 @@ The port is opened `O_NDELAY` with `VMIN = VTIME = 0` (`aspepLinuxComDriver.c:25
 **Effect on spindle speed (ramp test 2026-12-13, `spindle-ramp.maxv` set live to 250 rpm/s):** S100 → S1500 → S100 → M5, logged at 20 Hz.
 - **Accelerating** 100 → 1500 took 5.9 s; the encoder trailed the ramped command by 30–40 rpm; peak 276 W; bus 45–46 V.
 - **Braking** 1500 → 100 was interrupted by **two link resets** (03:25:39.14 and 03:25:40.29). Each time the drive kept its last command: the spindle stayed at **1390 rpm for 1.1 s**, then at **1100 rpm for 0.9 s**, while the LinuxCNC command kept falling. After the reconnect the drive received a command 250–300 rpm lower in one step and braked hard: 1390 → 1100 in 0.3 s (≈ 1000 rpm/s), **−189 W regenerated, bus 46 → 50 V**. The drive's reading (`vfd`, power, voltage) was frozen during each gap.
-- **No fault occurred.** The drive's over-voltage threshold is not known; it can be read through the MCP register `UNDERVOLTAGETHRESHOLD`/`OVERVOLTAGETHRESHOLD` (16-bit IDs 113/112).
+- **No fault occurred.** But the firmware's over-voltage trip is **52 V** (`drive_parameters.h`, flashed build confirmed by T-08.0), so 50 V left only 2 V of margin. The threshold cannot be read over MCP (`UNKNOWN_REG`, see below).
 
 Conclusion: the spindle "not following" in G96 is mainly these link gaps, not the drive's speed loop. A faster ramp makes each step after a gap larger, so the regenerated energy and bus rise grow too. F-10 should be fixed before `maxv` is raised permanently.
 
