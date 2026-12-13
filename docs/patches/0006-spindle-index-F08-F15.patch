@@ -1,0 +1,46 @@
+diff --git a/Remora/lathe-ec500-rt1052-DMA.txt b/Remora/lathe-ec500-rt1052-DMA.txt
+index d74b292..0a6cdb5 100644
+--- a/Remora/lathe-ec500-rt1052-DMA.txt
++++ b/Remora/lathe-ec500-rt1052-DMA.txt
+@@ -99,15 +99,6 @@
+ 	},
+ 	{
+ 	"Thread": "Servo",
+-	"Type": "Digital Pin",
+-		"Comment":			"IN01",
+-		"Pin":				"P3_25",
+-		"Mode":				"Input",
+-		"Data Bit":			4,
+-		"Invert":			"True"
+-	},
+-	{
+-	"Thread": "Servo",
+ 	"Type": "Digital Pin",
+ 		"Comment":			"IN02",
+ 		"Pin":				"P4_13",
+diff --git a/lathe-remora-ec500.hal b/lathe-remora-ec500.hal
+index 26f24bb..c75d4d2 100644
+--- a/lathe-remora-ec500.hal
++++ b/lathe-remora-ec500.hal
+@@ -69,5 +69,7 @@ setp encoder.3.position-scale -80.000000 #20ppr x 4 quadrature; negative so M3 (
+ # connect the hal encoder to linuxcnc
+ net encoder-count <= remora.PV.0 => encoder.3.raw_count
+ #
+-#net encoder-phaseZ <= remora.input.1 => encoder.1.phase-Z
++# F-08/F-15: the QDC module raises data bit 4 for 3 servo periods at the index and latches the count;
++# the IN01 digital-pin module that also wrote bit 4 was removed from the Remora JSON.
++net encoder-phaseZ <= remora.input.04 => encoder.3.phase-Z
+ 
+diff --git a/myLathe.hal b/myLathe.hal
+index 30ca7c9..7914950 100644
+--- a/myLathe.hal
++++ b/myLathe.hal
+@@ -2,7 +2,7 @@ net spindle-on => nvmpg.spindle-on
+ 
+ 
+ net spindle-position encoder.3.position => spindle.0.revs
+-#net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable
++net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable   # F-08: G33/G76 sync
+ 
+ net spindle-speed-from-vfd => nvmpg.spindle-rpm
+ 

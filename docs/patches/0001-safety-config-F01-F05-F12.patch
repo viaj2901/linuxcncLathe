@@ -1,0 +1,81 @@
+diff --git a/lathe-remora-ec500.hal b/lathe-remora-ec500.hal
+index 7d1df5b..3825e3f 100644
+--- a/lathe-remora-ec500.hal
++++ b/lathe-remora-ec500.hal
+@@ -1,5 +1,6 @@
+-# Basic HAL config file for NVEM controller board running Remora firmware
+-# Configured for 3 joints (A, Y, Z axes) with home and limit switches
++# HAL config for the lathe: Digital Dream EC500 running Remora RT1052 firmware
++# 2 joints: joint 0 = X (EC500 X output), joint 1 = Z (EC500 Y output)
++# Home switches (TL-W3 NPN NC) are at the + end of travel and double as + hard limits
+ 
+ loadrt [KINS]KINEMATICS
+ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+@@ -36,7 +37,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
+ 	net j0enable 		joint.0.amp-enable-out 	=> remora.joint.0.enable
+ 	net both-home-x <= remora.input.13
+ 	net both-home-x => joint.0.home-sw-in
+-	net both-home-x => joint.0.neg-lim-sw-in
++	net both-home-x => joint.0.pos-lim-sw-in	# F-05: switch is at the + end
+ 
+ # joint 1 setup (Z axis)
+ 
+@@ -49,7 +50,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
+ 	net j1enable 		joint.1.amp-enable-out 	=> remora.joint.1.enable
+ 	net both-home-z <= remora.input.14
+ 	net both-home-z => joint.1.home-sw-in
+-	net both-home-z => joint.1.neg-lim-sw-in
++	net both-home-z => joint.1.pos-lim-sw-in	# F-05: switch is at the + end
+ 
+ # joint 2 setup (Z axis)
+ 
+diff --git a/lathe-remora-ec500.ini b/lathe-remora-ec500.ini
+index 45551a2..d28c375 100644
+--- a/lathe-remora-ec500.ini
++++ b/lathe-remora-ec500.ini
+@@ -11,7 +11,7 @@ CYCLE_TIME = 0.100
+ POSITION_OFFSET = RELATIVE
+ POSITION_FEEDBACK = ACTUAL
+ ARCDIVISION = 64
+-MAX_FEED_OVERRIDE = 10
++MAX_FEED_OVERRIDE = 1.5
+ MAX_SPINDLE_OVERRIDE = 1.0
+ DEFAULT_LINEAR_VELOCITY = 4.00
+ MIN_LINEAR_VELOCITY = 0
+@@ -46,7 +46,8 @@ TASK = milltask
+ CYCLE_TIME = 0.010
+ 
+ [RS274NGC]
+-RS274NGC_STARTUP_CODE = G18 G21 G90
++# F-01: start in diameter mode (G7) to match the Fusion post and diameter touch-off
++RS274NGC_STARTUP_CODE = G7 G18 G21 G40 G90 G54
+ PARAMETER_FILE = linuxcnc.var
+ SUBROUTINE_PATH = ~/linuxcnc/subroutines
+ USER_M_PATH = ~/linuxcnc/m_codes
+@@ -106,7 +107,7 @@ MIN_FERROR = 0.5
+ PGAIN = 10
+ HOME_SEARCH_VEL = 5.0
+ HOME_LATCH_VEL = 2.0
+-HOME_FINAL_VEL = -5
++HOME_FINAL_VEL = 5
+ HOME_IGNORE_LIMITS = YES
+ HOME_USE_INDEX = NO
+ HOME_OFFSET = 1.0
+@@ -120,7 +121,7 @@ HOME_SEQUENCE = 1
+ 
+ [AXIS_Z]
+ MAX_VELOCITY = 11.0
+-MAX_ACCELERATION = 400.0
++MAX_ACCELERATION = 40.0
+ MIN_LIMIT = -300
+ MAX_LIMIT = 0
+ 
+@@ -139,7 +140,7 @@ MIN_FERROR = 0.5
+ PGAIN = 10
+ HOME_SEARCH_VEL = 5.0
+ HOME_LATCH_VEL = 2.0
+-HOME_FINAL_VEL = -5
++HOME_FINAL_VEL = 5
+ HOME_IGNORE_LIMITS = YES
+ HOME_USE_INDEX = NO
+ HOME_OFFSET = 1.5

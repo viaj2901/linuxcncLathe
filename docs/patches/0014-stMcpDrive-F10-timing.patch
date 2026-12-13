@@ -1,0 +1,73 @@
+--- /tmp/claude-1000/s/995396933850/scratchpad/aspepDriver.c.0013	2026-12-12 22:39:14.222117447 -0500
++++ aspep/src/aspepDriver.c	2026-12-12 22:39:14.234117465 -0500
+@@ -53,8 +53,45 @@
+ // Private Function Prototype
+ static AspepPacketActionType *PopPacketAction(AspepDriverType *self);
+ 
+-static uint32_t TIMEOUT_NS = 500000000;          // 500ms
+-static uint32_t INTRA_PACKET_PAUSE_NS = 1000000; // 1ms
++/* F-10 patch 0014: timeout 500 ms -> 100 ms (replies normally come in ~16 ms),
++ * header/payload pause 1 ms -> 5 ms (test: is the drive sometimes not ready
++ * for the payload?). */
++static uint32_t TIMEOUT_NS = 100000000;          // 100ms (was 500ms)
++static uint32_t INTRA_PACKET_PAUSE_NS = 5000000; // 5ms (was 1ms)
++
++/* Reply-time statistics, printed every 60 s. */
++static uint32_t gDiagReplyMaxNs = 0U;
++static uint64_t gDiagReplySumNs = 0U;
++static unsigned long gDiagReplyCount = 0UL;
++static unsigned long gDiagReplyOver30ms = 0UL;
++static struct timespec gDiagLastStats = {0, 0};
++static void DiagStats(void) {
++    struct timespec now;
++    clock_gettime(CLOCK_MONOTONIC, &now);
++    if (0 == gDiagLastStats.tv_sec) {
++        gDiagLastStats = now;
++        return;
++    }
++    if (now.tv_sec - gDiagLastStats.tv_sec < 60) {
++        return;
++    }
++    gDiagLastStats = now;
++    struct timespec ts;
++    struct tm tmv;
++    char buf[16];
++    clock_gettime(CLOCK_REALTIME, &ts);
++    localtime_r(&ts.tv_sec, &tmv);
++    strftime(buf, sizeof(buf), "%H:%M:%S", &tmv);
++    printf("stMcpDrive %s.%03ld DIAG reply stats 60s: n=%lu mean=%.1fms max=%.1fms over30ms=%lu tx=%lu ok=%lu\n",
++           buf, ts.tv_nsec / 1000000L, gDiagReplyCount,
++           gDiagReplyCount ? (double)gDiagReplySumNs / gDiagReplyCount / 1e6 : 0.0,
++           gDiagReplyMaxNs / 1e6, gDiagReplyOver30ms, gDiagTx, gDiagOk);
++    fflush(stdout);
++    gDiagReplyMaxNs = 0U;
++    gDiagReplySumNs = 0U;
++    gDiagReplyCount = 0UL;
++    gDiagReplyOver30ms = 0UL;
++}
+ 
+ int Init(AspepDriverType *self,
+          AspepCommunicationDriverType *aAspepCommunicationDriver) {
+@@ -75,6 +112,7 @@
+ ASPEP_ERROR_TYPE Update(AspepDriverType *self, uint32_t aStepDelayNs) {
+     // The return value is used to detect if the connection is lost or in error;
+     ASPEP_ERROR_TYPE retError = AEE_NO_ERROR;
++    DiagStats();
+     int byteReceive = self->mCommunicationDriver->Receive(
+         self->mCommunicationDriver, self->mReadBuffer, READ_BUFFER_SIZE);
+ 
+@@ -88,6 +126,14 @@
+                 &self->mCurrentPacketAction->mResponsePayloadSize);
+             if (AEE_NO_ERROR == retError) {
+                 gDiagOk++;
++                gDiagReplyCount++;
++                gDiagReplySumNs += self->mTimeoutCounter;
++                if (self->mTimeoutCounter > gDiagReplyMaxNs) {
++                    gDiagReplyMaxNs = self->mTimeoutCounter;
++                }
++                if (self->mTimeoutCounter > 30000000U) {
++                    gDiagReplyOver30ms++;
++                }
+                 self->mCurrentPacketAction->mStatus = APSE_COMPLETE;
+                 self->mCurrentPacketAction = NULL;
+             } else {

@@ -1,0 +1,162 @@
+--- ../../../aspepDriver.c.0015	2026-12-13 07:39:29.506853722 -0500
++++ aspep/src/aspepDriver.c	2026-12-13 07:39:47.946896620 -0500
+@@ -6,14 +6,24 @@
+ #include <stdio.h>
+ #include <time.h>
+ 
+-/* F-10 diagnostic build: log why the link is lost (timeout, parse error,
++/* F-10: log why the link is lost (timeout, parse error,
+  * unexpected bytes) with the raw bytes and the transaction counters. */
+ static unsigned long gDiagTx = 0UL;   /* packets sent since start */
+ static unsigned long gDiagOk = 0UL;   /* replies parsed OK since start */
+ static unsigned long gDiagOkAtLastEvent = 0UL;
++/* Patch 0016 (release): only the first event after a good reply is printed,
++ * so a powered-off drive does not flood the log; all events are counted. */
++static int gDiagQuiet = 0;
++static unsigned long gDiagEvents = 0UL;
++static unsigned long gDiagPartials = 0UL;
+ static void DiagLog(const char *aWhat, int aErr, const uint8_t *aReq,
+                     int aStatus, uint32_t aWaitedNs, const uint8_t *aBytes,
+                     int aCount) {
++    gDiagEvents++;
++    if (gDiagQuiet) {
++        return;
++    }
++    gDiagQuiet = 1;
+     struct timespec ts;
+     struct tm tmv;
+     char buf[16];
+@@ -61,7 +71,7 @@
+ static uint32_t TIMEOUT_NS = 100000000;          // 100ms (was 500ms)
+ static uint32_t INTRA_PACKET_PAUSE_NS = 5000000; // 5ms (was 1ms)
+ 
+-/* Reply-time statistics, printed every 60 s. */
++/* Reply-time statistics, printed every 10 min (patch 0016). */
+ static uint32_t gDiagReplyMaxNs = 0U;
+ static uint64_t gDiagReplySumNs = 0U;
+ static unsigned long gDiagReplyCount = 0UL;
+@@ -74,7 +84,7 @@
+         gDiagLastStats = now;
+         return;
+     }
+-    if (now.tv_sec - gDiagLastStats.tv_sec < 60) {
++    if (now.tv_sec - gDiagLastStats.tv_sec < 600) {
+         return;
+     }
+     gDiagLastStats = now;
+@@ -84,10 +94,13 @@
+     clock_gettime(CLOCK_REALTIME, &ts);
+     localtime_r(&ts.tv_sec, &tmv);
+     strftime(buf, sizeof(buf), "%H:%M:%S", &tmv);
+-    printf("stMcpDrive %s.%03ld DIAG reply stats 60s: n=%lu mean=%.1fms max=%.1fms over30ms=%lu tx=%lu ok=%lu\n",
++    printf("stMcpDrive %s.%03ld link stats 10 min: replies=%lu mean=%.1fms max=%.1fms over30ms=%lu split=%lu errors=%lu (total tx=%lu ok=%lu)\n",
+            buf, ts.tv_nsec / 1000000L, gDiagReplyCount,
+            gDiagReplyCount ? (double)gDiagReplySumNs / gDiagReplyCount / 1e6 : 0.0,
+-           gDiagReplyMaxNs / 1e6, gDiagReplyOver30ms, gDiagTx, gDiagOk);
++           gDiagReplyMaxNs / 1e6, gDiagReplyOver30ms, gDiagPartials, gDiagEvents,
++           gDiagTx, gDiagOk);
++    gDiagPartials = 0UL;
++    gDiagEvents = 0UL;
+     fflush(stdout);
+     gDiagReplyMaxNs = 0U;
+     gDiagReplySumNs = 0U;
+@@ -150,10 +163,7 @@
+             uint16_t expected = ExpectedPacketSize(self->mRxAccum, self->mRxCount);
+             if ((0U == expected || self->mRxCount < expected) &&
+                 self->mRxCount < READ_BUFFER_SIZE) {
+-                DiagLog("rx partial reply, waiting for the rest", 0,
+-                        self->mCurrentPacketAction->mHeader,
+-                        self->mCurrentPacketAction->mStatus,
+-                        self->mTimeoutCounter, self->mRxAccum, self->mRxCount);
++                gDiagPartials++; /* normal now: counted, not printed */
+                 goto rx_done;
+             }
+             uint16_t packetSize = (0U != expected && expected < self->mRxCount)
+@@ -171,6 +181,7 @@
+                 &self->mCurrentPacketAction->mResponsePayloadSize);
+             if (AEE_NO_ERROR == retError) {
+                 gDiagOk++;
++                gDiagQuiet = 0;
+                 gDiagReplyCount++;
+                 gDiagReplySumNs += self->mTimeoutCounter;
+                 if (self->mTimeoutCounter > gDiagReplyMaxNs) {
+--- ../stMcpDrive.c.0015	2026-12-13 07:39:29.506853722 -0500
++++ stMcpDrive.c	2026-12-13 07:39:47.946896620 -0500
+@@ -204,7 +204,7 @@
+     for (int i = 1; i < argc; i++) {
+         if (0 == strcmp(argv[i], "-v")) verbose = 1;   /* "-n <name>" is accepted and ignored as before */
+     }
+-    printf("Start stMcpDriver.%s F-10 DIAGNOSTIC build\n", verbose ? " (verbose)" : "");
++    printf("Start stMcpDriver.%s F-10 build 0016 (ASPEP pause 5 ms, timeout 100 ms, split replies joined)\n", verbose ? " (verbose)" : "");
+ 
+     // create HAL component 
+     hal_comp_id = hal_init(modname);
+@@ -255,6 +255,8 @@
+     mMcpManager.Init(&mMcpManager, &mAspepManager);
+ 
+     ASPEP_LINK_STATE_TYPE previousLinkState = ALSE_IDLE;
++    struct timespec linkDownTime = {0, 0};
++    int linkDown = 0;
+ 
+     struct timespec previousTime = {0, 0}, tmpTime = {0, 0};
+ 
+@@ -267,8 +269,6 @@
+     int32_t speedCmd = 0;
+     int32_t lastLoggedSpeedCmd = -1;
+     int startLogged = 0;
+-    /* F-10 diagnostic: read the drive's voltage thresholds once (read only). */
+-    int thrAttempts = 0, thrDone = 0, thrPending = 0;
+     uint32_t lastFaultFlags = 0;
+     struct timespec loopNext;
+     clock_gettime(CLOCK_MONOTONIC, &loopNext);
+@@ -285,34 +285,28 @@
+         mMcpManager.Update(&mMcpManager, delayNs);
+         ASPEP_LINK_STATE_TYPE linkState =
+             mAspepManager.GetLinkState(&mAspepManager);
++        /* Patch 0016: one line when the link goes down, one when it is back. */
+         if (linkState != previousLinkState) {
+-            printLinkState(mAspepManager.GetLinkState(&mAspepManager));
+-            previousLinkState = linkState;
+-        }
+-
+-        if (ALSE_CONNECTED == linkState && !thrDone && !thrPending && thrAttempts < 3) {
+-            mMcpManager.ReadVoltageThresholds(&mMcpManager);
+-            thrPending = 1;
+-            thrAttempts++;
+-        }
+-        if (thrPending) {
+-            MCP_ACTION_STATUS_TYPE st = mMcpManager.mGetVoltageThresholdsAction.mStatus;
+-            if (MASE_COMPLETE == st || MASE_ERROR == st) {
+-                char raw[40] = "";
+-                for (int i = 0; i < mMcpManager.mThresholdsRawSize && i < 8; i++)
+-                    snprintf(raw + 3 * i, sizeof(raw) - 3 * i, " %02x", mMcpManager.mThresholdsRaw[i]);
+-                if (MASE_COMPLETE == st) {
+-                    logts("DIAG voltage thresholds: over=%u under=%u (raw%s)\n",
+-                          mMcpManager.mOverVoltageThreshold, mMcpManager.mUnderVoltageThreshold, raw);
+-                    thrDone = 1;
++            if (ALSE_CONNECTED == previousLinkState) {
++                clock_gettime(CLOCK_MONOTONIC, &linkDownTime);
++                linkDown = 1;
++                logts("link down\n");
++            } else if (ALSE_CONNECTED == linkState) {
++                if (linkDown) {
++                    struct timespec now;
++                    clock_gettime(CLOCK_MONOTONIC, &now);
++                    logts("link up after %.0f ms\n",
++                          (now.tv_sec - linkDownTime.tv_sec) * 1e3 +
++                              (now.tv_nsec - linkDownTime.tv_nsec) / 1e6);
+                 } else {
+-                    logts("DIAG voltage threshold read failed, attempt %d: MCP status 0x%02x (raw%s)\n",
+-                          thrAttempts, mMcpManager.mThresholdsStatus, raw);
++                    logts("link up\n");
+                 }
+-                thrPending = 0;
++                linkDown = 0;
+             }
++            previousLinkState = linkState;
+         }
+ 
++
+         if (ALSE_CONNECTED == linkState) {
+             if(*haldata->spindle_on)
+             {

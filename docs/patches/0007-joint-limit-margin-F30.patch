@@ -1,0 +1,26 @@
+diff --git a/lathe-remora-ec500.ini b/lathe-remora-ec500.ini
+index b0ff52d..66304b6 100644
+--- a/lathe-remora-ec500.ini
++++ b/lathe-remora-ec500.ini
+@@ -96,7 +96,9 @@ MAX_LIMIT = 0.0
+ TYPE = LINEAR
+ HOME = 0.0
+ MIN_LIMIT = -120.0
+-MAX_LIMIT = 0.0
++# F-30: 0.5 mm above HOME (0.0) so a machine-off with pos-fb a few um above 0 is not a soft-limit fault;
++# [AXIS_*] MAX_LIMIT stays 0 so programs still cannot go past 0. The home switch is further out (HOME_OFFSET).
++MAX_LIMIT = 0.5
+ MAX_VELOCITY = 11
+ MAX_ACCELERATION = 40.0
+ STEPGEN_MAXACCEL = 440.0
+@@ -130,7 +132,9 @@ MAX_LIMIT = 0
+ TYPE = LINEAR
+ HOME = 0.0
+ MIN_LIMIT = -300.0
+-MAX_LIMIT = 0.0
++# F-30: 0.5 mm above HOME (0.0) so a machine-off with pos-fb a few um above 0 is not a soft-limit fault;
++# [AXIS_*] MAX_LIMIT stays 0 so programs still cannot go past 0. The home switch is further out (HOME_OFFSET).
++MAX_LIMIT = 0.5
+ MAX_VELOCITY = 11
+ MAX_ACCELERATION = 40.0
+ STEPGEN_MAXACCEL = 440.0

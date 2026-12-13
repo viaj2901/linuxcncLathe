@@ -1,0 +1,18 @@
+%
+(T-09.3a G33 synchronisation in air - patch 0006 / F-08)
+(Stock D 25.17 touched off in G54. Tool runs at X40 diameter = 7.4 mm radial gap)
+(3 identical passes; the logger checks that Z vs spindle revs is the same each pass)
+G7 G18 G21 G90 G94 G40 G54
+G0 X40 Z5
+M3 S200
+G4 P3
+o100 repeat [3]
+  G0 X40 Z5
+  G33 Z-20 K1
+  G0 X45
+  G0 Z5
+o100 endrepeat
+M5
+G0 X45 Z5
+M2
+%

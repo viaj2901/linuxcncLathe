@@ -1,0 +1,14 @@
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index d951a2e..f36e04b 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -39,7 +39,8 @@ net spindle-output-power <= spindle-vfd.output-power
+ 
+ net spindle-fault-duration <= spindle-vfd.fault-duration
+ net spindle-fault-over-voltage <= spindle-vfd.fault-over-voltage
+-net spindle-fault-under-volate <= spindle-vfd.fault-under-voltage
++# F-31: signal name was misspelt "under-volate", so the pyVCP under-voltage LED (custom_postgui.hal) never lit
++net spindle-fault-under-voltage <= spindle-vfd.fault-under-voltage
+ net spindle-fault-over-temperature <= spindle-vfd.fault-over-temperature
+ net spindle-fault-start-up <= spindle-vfd.fault-start-up
+ net spindle-fault-speed-feedback <= spindle-vfd.fault-speed-feedback

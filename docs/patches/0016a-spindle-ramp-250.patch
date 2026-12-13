@@ -1,0 +1,16 @@
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index 8cdae36..699d3f3 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -11,7 +11,10 @@ addf near.0 servo-thread
+ 
+ # set the parameter for max rate-of-change
+ # (max spindle accel/decel in units per second)
+-setp spindle-ramp.maxv 120
++# F-10/T-09.2: 120 -> 250 rpm/s after the link fix (patches 0014/0015). Tested 2026-12-13:
++# 100 -> 1500 -> 100 in 5.4 s each way, encoder within 55 rpm of the command,
++# no regeneration (bus 45-46 V), peak 286 W. Halves the G96 lag when X moves to the centre.
++setp spindle-ramp.maxv 250
+ 
+ # hijack the spindle speed out and send it to spindle ramp in
+ net spindle-cmd <= spindle.0.speed-out => spindle-ramp.in

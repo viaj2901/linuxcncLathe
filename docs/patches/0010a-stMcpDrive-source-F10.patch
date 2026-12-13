@@ -1,0 +1,187 @@
+--- a/stMcpDrive.c
++++ b/stMcpDrive.c
+@@ -42,6 +42,31 @@
+ 
+ void inthand(int signum) { stop = 1; }
+ 
++/* F-10: loop period. The loop used to spin without sleeping (100 % of one core).
++ * 1 ms keeps the ASPEP timing (1 ms intra-packet pause, 500 ms timeout) and is far
++ * shorter than the FTDI latency timer (16 ms) that paces the replies anyway. */
++#define LOOP_PERIOD_NS 1000000L
++
++/* F-10: "-v" re-enables the per-command prints ("Start Motor.", "Set speed command").
++ * Without it only state changes are printed, with a timestamp. */
++static int verbose = 0;
++
++static void logts(const char *fmt, ...)
++{
++    struct timespec ts;
++    struct tm tm;
++    char buf[16];
++    va_list ap;
++    clock_gettime(CLOCK_REALTIME, &ts);
++    localtime_r(&ts.tv_sec, &tm);
++    strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
++    printf("stMcpDrive %s.%03ld ", buf, ts.tv_nsec / 1000000L);
++    va_start(ap, fmt);
++    vprintf(fmt, ap);
++    va_end(ap);
++    fflush(stdout);
++}
++
+ #define PIN(x)					\
+         do {						\
+             status = (x);					\
+@@ -135,16 +160,16 @@
+ void printLinkState(ASPEP_LINK_STATE_TYPE aLinkState) {
+     switch (aLinkState) {
+     case ALSE_IDLE:
+-        printf("IDLE\n");
++        logts("link IDLE\n");
+         break;
+     case ALSE_CONFIGURING:
+-        printf("CONFIGURING\n");
++        logts("link CONFIGURING\n");
+         break;
+     case ALSE_CONNECTING:
+-        printf("CONNECTING\n");
++        logts("link CONNECTING\n");
+         break;
+     case ALSE_CONNECTED:
+-        printf("CONNECTED\n");
++        logts("link CONNECTED\n");
+         break;
+     };
+ }
+@@ -170,8 +195,16 @@
+     int retval = -1;
+ 
+     haldata_t *haldata;
++    /* F-10: the error paths jump to "finish", which used to call Close() through an
++     * uninitialised function pointer (segfault when e.g. hal_init fails). */
++    int portOpen = 0;
++    AspepCommunicationDriverType aspepCommunicationDriver;
++    InitAspepCommunicationDriver(&aspepCommunicationDriver);
+ 
+-    printf("Start stMcpDriver.\n");
++    for (int i = 1; i < argc; i++) {
++        if (0 == strcmp(argv[i], "-v")) verbose = 1;   /* "-n <name>" is accepted and ignored as before */
++    }
++    printf("Start stMcpDriver.%s\n", verbose ? " (verbose)" : "");
+ 
+     // create HAL component 
+     hal_comp_id = hal_init(modname);
+@@ -204,15 +237,14 @@
+ 
+     AspepManagerType mAspepManager;
+     AspepDriverType mAspepDriver;
+-    AspepCommunicationDriverType aspepCommunicationDriver;
+     McpManagerType mMcpManager;
+ 
+-    InitAspepCommunicationDriver(&aspepCommunicationDriver);
+     InitAspepDriver(&mAspepDriver);
+     InitAspepManager(&mAspepManager);
+     InitMcpManager(&mMcpManager);
+ 
+     if (0 == aspepCommunicationDriver.Init(&aspepCommunicationDriver)) {
++        portOpen = 1;
+         printf("Port open.\n");
+     } else {
+         retval = -1;
+@@ -226,17 +258,23 @@
+ 
+     struct timespec previousTime = {0, 0}, tmpTime = {0, 0};
+ 
+-    clock_gettime(CLOCK_REALTIME, &previousTime);
++    /* F-10: CLOCK_MONOTONIC, so an NTP time step cannot fake a 500 ms ASPEP timeout */
++    clock_gettime(CLOCK_MONOTONIC, &previousTime);
+ 
+     McpMotorValueType motorValue;
+     motorValue.speedReference = 0;
+ 
+     int32_t speedCmd = 0;
++    int32_t lastLoggedSpeedCmd = -1;
++    int startLogged = 0;
++    uint32_t lastFaultFlags = 0;
++    struct timespec loopNext;
++    clock_gettime(CLOCK_MONOTONIC, &loopNext);
+    
+ 
+     while (!stop) {
+ 
+-        clock_gettime(CLOCK_REALTIME, &tmpTime);
++        clock_gettime(CLOCK_MONOTONIC, &tmpTime);
+         uint32_t delayNs = (tmpTime.tv_sec * 1E9 + tmpTime.tv_nsec) -
+                            (previousTime.tv_sec * 1E9 + previousTime.tv_nsec);
+         previousTime = tmpTime;
+@@ -255,7 +293,10 @@
+             {
+                 if(MMSE_IDLE == motorValue.status)
+                 {
+-                    printf("Start Motor.\n");
++                    if (verbose || !startLogged) {
++                        logts("Start motor\n");
++                        startLogged = 1;
++                    }
+                     mMcpManager.ClearFault(&mMcpManager);
+                     mMcpManager.Start(&mMcpManager);
+                 }
+@@ -264,7 +305,10 @@
+                     int32_t speedCommandError = motorValue.speedReference - ComputeMotorRPM((*haldata->speed_command),haldata);
+                     if (abs(speedCommandError) > 4) {
+                         speedCmd = (int32_t)(ComputeMotorRPM((*haldata->speed_command),haldata));
+-                        printf("Set speed command to %d\n", speedCmd);
++                        if (verbose && speedCmd != lastLoggedSpeedCmd) {
++                            logts("Set speed command to %d\n", speedCmd);
++                            lastLoggedSpeedCmd = speedCmd;
++                        }
+                         mMcpManager.SetSpeed(&mMcpManager, speedCmd);
+                     } else {
+                         
+@@ -285,6 +329,7 @@
+             }
+             else //if(MMSE_STOP != motorValue.status)
+             {
++                startLogged = 0;
+                 mMcpManager.SetSpeed(&mMcpManager, 0);
+                 mMcpManager.Stop(&mMcpManager);
+             }
+@@ -301,6 +346,10 @@
+ 
+             (*haldata->spindleRPM) = ComputeSpindleRPM(motorValue.speedMeasured,haldata);
+ 
++            if (motorValue.faultFlags.U != lastFaultFlags) {
++                logts("drive fault flags 0x%08x -> 0x%08x\n", (unsigned)lastFaultFlags, (unsigned)motorValue.faultFlags.U);
++                lastFaultFlags = motorValue.faultFlags.U;
++            }
+             if(0 != motorValue.faultFlags.U)
+             {
+                 (*haldata->fault) = 1;
+@@ -331,11 +380,26 @@
+         
+         
+         }
++
++        /* F-10: wait for the next 1 ms tick instead of spinning */
++        loopNext.tv_nsec += LOOP_PERIOD_NS;
++        if (loopNext.tv_nsec >= 1000000000L) {
++            loopNext.tv_nsec -= 1000000000L;
++            loopNext.tv_sec++;
++        }
++        clock_gettime(CLOCK_MONOTONIC, &tmpTime);
++        if ((tmpTime.tv_sec > loopNext.tv_sec) ||
++            (tmpTime.tv_sec == loopNext.tv_sec && tmpTime.tv_nsec > loopNext.tv_nsec)) {
++            loopNext = tmpTime;     /* overran (e.g. after a stall): restart the schedule */
++        } else {
++            clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &loopNext, NULL);
++        }
+     }
+     retval = 0;	
+ 
+     finish:
+-    aspepCommunicationDriver.Close(&aspepCommunicationDriver);
++    if (portOpen)
++        aspepCommunicationDriver.Close(&aspepCommunicationDriver);
+     if (hal_comp_id >= 0)
+         hal_exit(hal_comp_id);
+     return retval;

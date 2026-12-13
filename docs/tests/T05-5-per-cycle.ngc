@@ -1,0 +1,32 @@
+%
+(T-05.5.4 X per-cycle test - F-28: one-off shift or accumulation?)
+(Machine coordinates G53. X only; Z stays at -20.)
+(Same moves as T05-5-return-to-zero, rapid, with a pause after EVERY cycle.)
+(Measure X with calipers at every pause, then Cycle Start.)
+G21 G90 G18 G8 G94 G40
+G53 G0 X-5
+G53 G0 Z-30
+G53 G0 X-30
+G53 G1 X-20 Z-20 F300
+M0 (MEASURE 0: reference)
+G53 G0 X-80
+G53 G0 X-30
+G53 G1 X-20 F300
+M0 (MEASURE 1)
+G53 G0 X-80
+G53 G0 X-30
+G53 G1 X-20 F300
+M0 (MEASURE 2)
+G53 G0 X-80
+G53 G0 X-30
+G53 G1 X-20 F300
+M0 (MEASURE 3)
+o100 repeat [5]
+  G53 G0 X-80
+  G53 G0 X-30
+  G53 G1 X-20 F300
+o100 endrepeat
+M0 (MEASURE 4: after 5 more cycles)
+G7
+M2
+%

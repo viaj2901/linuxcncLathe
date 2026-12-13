@@ -1,0 +1,71 @@
+diff --git a/custom_postgui.hal b/custom_postgui.hal
+index 43370bb..54450fa 100644
+--- a/custom_postgui.hal
++++ b/custom_postgui.hal
+@@ -1,11 +1,7 @@
+ # Include your custom_postgui HAL commands here
+ # This file will not be overwritten when you run stepconf again
+ 
+-setp scale.0.gain 60
+-setp lowpass.0.gain 0.010000
+-net spindle-velocity                            => lowpass.0.in
+-net spindle-fb-filtered-rps      lowpass.0.out  => abs.0.in
+-net spindle-fb-filtered-abs-rps  abs.0.out      => scale.0.in
++# F-24: lowpass/abs/scale chain moved to myLathe.hal (speed-in needs it before the GUI)
+ net spindle-fb-filtered-abs-rpm  scale.0.out    => pyvcp.spindle-speed
+ net spindle-at-speed       => pyvcp.spindle-at-speed-led
+ 
+diff --git a/lathe-remora-ec500.hal b/lathe-remora-ec500.hal
+index 3825e3f..26f24bb 100644
+--- a/lathe-remora-ec500.hal
++++ b/lathe-remora-ec500.hal
+@@ -65,7 +65,7 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
+ # Initialize the encoder (spindle)
+ loadrt PRUencoder names=encoder.3
+ addf PRUencoder.capture-position servo-thread
+-setp encoder.3.position-scale 80.000000 #20ppr x 4 quadrature
++setp encoder.3.position-scale -80.000000 #20ppr x 4 quadrature; negative so M3 (CCW from tailstock) counts up (T-07.2)
+ # connect the hal encoder to linuxcnc
+ net encoder-count <= remora.PV.0 => encoder.3.raw_count
+ #
+diff --git a/myLathe.hal b/myLathe.hal
+index ab1d874..30ca7c9 100644
+--- a/myLathe.hal
++++ b/myLathe.hal
+@@ -2,7 +2,6 @@ net spindle-on => nvmpg.spindle-on
+ 
+ 
+ net spindle-position encoder.3.position => spindle.0.revs
+-net spindle-velocity encoder.3.velocity => spindle.0.speed-in
+ #net spindle-index-enable encoder.3.index-enable <=> spindle.0.index-enable
+ 
+ net spindle-speed-from-vfd => nvmpg.spindle-rpm
+@@ -14,6 +13,12 @@ loadrt lowpass count=1
+ addf abs.0 servo-thread
+ addf scale.0 servo-thread
+ addf lowpass.0 servo-thread
++setp lowpass.0.gain 0.010000   # about 100 ms at 1 kHz
++setp scale.0.gain 60           # rev/s -> rpm for the pyVCP display
++# F-24: speed-in from the low-pass filtered encoder velocity (raw value steps 12.5 rev/s per count/ms)
++net spindle-velocity encoder.3.velocity => lowpass.0.in
++net spindle-fb-filtered-rps lowpass.0.out => spindle.0.speed-in abs.0.in
++net spindle-fb-filtered-abs-rps abs.0.out => scale.0.in
+ 
+ #Manual tool change
+ net tool-prepare-loopback iocontrol.0.tool-prepare => iocontrol.0.tool-prepared
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index ca9af95..d951a2e 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -21,7 +21,10 @@ net spindle-ramped <= spindle-ramp.out => spindle-vfd.speed-command
+ # provided your spindle can accelerate at the maxv setting.
+ net spindle-cmd => near.0.in1
+ net spindle-speed-from-vfd <= spindle-vfd.spindle-RPM => near.0.in2
+-setp near.0.scale 1.01
++setp near.0.scale 1.02
++# F-14: the drive reports spindle rpm in 3 rpm steps and wobbles +-5 % at S100;
++# +-1 % alone never reached at-speed at S100 (T-08.4), so allow 10 rpm as well
++setp near.0.difference 10
+ 
+ # the output from spindle-at-speed is sent to spindle.0.at-speed
+ # and when this is true motion will start

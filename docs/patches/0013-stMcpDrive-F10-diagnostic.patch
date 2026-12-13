@@ -1,0 +1,257 @@
+diff --git a/lib/MotorControlProtocol b/lib/MotorControlProtocol
+--- a/lib/MotorControlProtocol
++++ b/lib/MotorControlProtocol
+@@ -1 +1 @@
+-Subproject commit 24891ac1d7ab5a9333ebb6e0a0a3c5e2aacdc335
++Subproject commit 24891ac1d7ab5a9333ebb6e0a0a3c5e2aacdc335-dirty
+diff --git a/stMcpDrive.c b/stMcpDrive.c
+index c3c5444..cb50649 100644
+--- a/stMcpDrive.c
++++ b/stMcpDrive.c
+@@ -204,7 +204,7 @@ int main(int argc, char **argv)
+     for (int i = 1; i < argc; i++) {
+         if (0 == strcmp(argv[i], "-v")) verbose = 1;   /* "-n <name>" is accepted and ignored as before */
+     }
+-    printf("Start stMcpDriver.%s\n", verbose ? " (verbose)" : "");
++    printf("Start stMcpDriver.%s F-10 DIAGNOSTIC build\n", verbose ? " (verbose)" : "");
+ 
+     // create HAL component 
+     hal_comp_id = hal_init(modname);
+@@ -267,6 +267,8 @@ int main(int argc, char **argv)
+     int32_t speedCmd = 0;
+     int32_t lastLoggedSpeedCmd = -1;
+     int startLogged = 0;
++    /* F-10 diagnostic: read the drive's voltage thresholds once (read only). */
++    int thrAttempts = 0, thrDone = 0, thrPending = 0;
+     uint32_t lastFaultFlags = 0;
+     struct timespec loopNext;
+     clock_gettime(CLOCK_MONOTONIC, &loopNext);
+@@ -288,6 +290,29 @@ int main(int argc, char **argv)
+             previousLinkState = linkState;
+         }
+ 
++        if (ALSE_CONNECTED == linkState && !thrDone && !thrPending && thrAttempts < 3) {
++            mMcpManager.ReadVoltageThresholds(&mMcpManager);
++            thrPending = 1;
++            thrAttempts++;
++        }
++        if (thrPending) {
++            MCP_ACTION_STATUS_TYPE st = mMcpManager.mGetVoltageThresholdsAction.mStatus;
++            if (MASE_COMPLETE == st || MASE_ERROR == st) {
++                char raw[40] = "";
++                for (int i = 0; i < mMcpManager.mThresholdsRawSize && i < 8; i++)
++                    snprintf(raw + 3 * i, sizeof(raw) - 3 * i, " %02x", mMcpManager.mThresholdsRaw[i]);
++                if (MASE_COMPLETE == st) {
++                    logts("DIAG voltage thresholds: over=%u under=%u (raw%s)\n",
++                          mMcpManager.mOverVoltageThreshold, mMcpManager.mUnderVoltageThreshold, raw);
++                    thrDone = 1;
++                } else {
++                    logts("DIAG voltage threshold read failed, attempt %d: MCP status 0x%02x (raw%s)\n",
++                          thrAttempts, mMcpManager.mThresholdsStatus, raw);
++                }
++                thrPending = 0;
++            }
++        }
++
+         if (ALSE_CONNECTED == linkState) {
+             if(*haldata->spindle_on)
+             {
+diff -ru /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/aspep/src/aspepDriver.c /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/aspep/src/aspepDriver.c
+--- /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/aspep/src/aspepDriver.c	2025-01-20 03:22:37.572111351 +0000
++++ /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/aspep/src/aspepDriver.c	2026-12-13 03:30:38.992563350 +0000
+@@ -1,6 +1,45 @@
+ #include "aspepDriver.h"
+ #include "aspepProtocol.h"
+ #include <stddef.h>
++#include <stdio.h>
++#include <time.h>
++
++/* F-10 diagnostic build: log why the link is lost (timeout, parse error,
++ * unexpected bytes) with the raw bytes and the transaction counters. */
++static unsigned long gDiagTx = 0UL;   /* packets sent since start */
++static unsigned long gDiagOk = 0UL;   /* replies parsed OK since start */
++static unsigned long gDiagOkAtLastEvent = 0UL;
++static void DiagLog(const char *aWhat, int aErr, const uint8_t *aReq,
++                    int aStatus, uint32_t aWaitedNs, const uint8_t *aBytes,
++                    int aCount) {
++    struct timespec ts;
++    struct tm tmv;
++    char buf[16];
++    clock_gettime(CLOCK_REALTIME, &ts);
++    localtime_r(&ts.tv_sec, &tmv);
++    strftime(buf, sizeof(buf), "%H:%M:%S", &tmv);
++    printf("stMcpDrive %s.%03ld DIAG %s err=%d", buf, ts.tv_nsec / 1000000L,
++           aWhat, aErr);
++    if (NULL != aReq) {
++        printf(" req=%02x%02x%02x%02x(type %d) status=%d waited=%.1fms",
++               aReq[0], aReq[1], aReq[2], aReq[3], aReq[0] & 0x0F, aStatus,
++               aWaitedNs / 1e6);
++    }
++    printf(" tx=%lu ok=%lu okSinceLast=%lu n=%d", gDiagTx, gDiagOk,
++           gDiagOk - gDiagOkAtLastEvent, aCount);
++    gDiagOkAtLastEvent = gDiagOk;
++    if (NULL != aBytes && 0 < aCount) {
++        printf(" bytes:");
++        for (int i = 0; i < aCount && i < 48; i++) {
++            printf(" %02x", aBytes[i]);
++        }
++        if (48 < aCount) {
++            printf(" ...");
++        }
++    }
++    printf("\n");
++    fflush(stdout);
++}
+ 
+ static int Init(AspepDriverType *self,
+                 AspepCommunicationDriverType *aAspepCommunicationDriver);
+@@ -48,9 +87,14 @@
+                 self->mCurrentPacketAction->mResponsePayloadBufferSize,
+                 &self->mCurrentPacketAction->mResponsePayloadSize);
+             if (AEE_NO_ERROR == retError) {
++                gDiagOk++;
+                 self->mCurrentPacketAction->mStatus = APSE_COMPLETE;
+                 self->mCurrentPacketAction = NULL;
+             } else {
++                DiagLog("rx parse error", retError,
++                        self->mCurrentPacketAction->mHeader,
++                        self->mCurrentPacketAction->mStatus,
++                        self->mTimeoutCounter, self->mReadBuffer, byteReceive);
+                 self->mCurrentPacketAction->mResponseHeader[0] = 0U;
+                 self->mCurrentPacketAction->mResponseHeader[1] = 0U;
+                 self->mCurrentPacketAction->mResponseHeader[2] = 0U;
+@@ -61,6 +105,8 @@
+             }
+         } else {
+             // No current packet action
++            DiagLog("rx unexpected bytes", 0, NULL, 0, 0U, self->mReadBuffer,
++                    byteReceive);
+         }
+     } else {
+         // No byte received
+@@ -79,6 +125,7 @@
+                 self->mCommunicationDriver->Send(self->mCommunicationDriver,
+                                                  self->mWriteHeaderBuffer,
+                                                  ASPEP_HEADER_SIZE);
++                gDiagTx++;
+                 self->mCurrentPacketAction->mStatus = APSE_HEADER_SENT;
+                 self->mTimeoutCounter = 0U;
+ 
+@@ -95,6 +142,10 @@
+         case APSE_PAYLOAD_SENT:
+             self->mTimeoutCounter += aStepDelayNs;
+             if (TIMEOUT_NS <= self->mTimeoutCounter) {
++                DiagLog("rx timeout", AEE_CONNECTION_TIMEOUT,
++                        self->mCurrentPacketAction->mHeader,
++                        self->mCurrentPacketAction->mStatus,
++                        self->mTimeoutCounter, NULL, 0);
+                 self->mCurrentPacketAction->mStatus = APSE_TIMEOUT;
+                 self->mCurrentPacketAction = NULL;
+                 retError = AEE_CONNECTION_TIMEOUT;
+diff -ru /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpDefinition.h /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpDefinition.h
+--- /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpDefinition.h	2025-01-26 10:59:22.308806083 +0000
++++ /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpDefinition.h	2026-12-13 03:30:38.646563260 +0000
+@@ -104,7 +104,8 @@
+     MAE_STOP_MOTOR,
+     MAE_CLEAR_FAULT,
+     MAE_SET_SPEED,
+-    MAE_GET_MOTOR_VALUE
++    MAE_GET_MOTOR_VALUE,
++    MAE_GET_VOLTAGE_THRESHOLDS /* F-10 diagnostic: read-only */
+ } MCP_ACTION_TYPE;
+ 
+ #ifdef __cplusplus
+diff -ru /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpManager.h /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpManager.h
+--- /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpManager.h	2025-01-20 03:22:37.573111351 +0000
++++ /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/inc/mcpManager.h	2026-12-13 03:30:38.656563262 +0000
+@@ -23,6 +23,7 @@
+     void (*SetSpeed)(struct McpManager *self, int32_t aSpeedRpm);
+     void (*GetMotorValue)(struct McpManager *self,
+                           McpMotorValueType *aMotorValue);
++    void (*ReadVoltageThresholds)(struct McpManager *self);
+ 
+     AspepPacketActionType mAspepPacketAction;
+ 
+@@ -34,6 +35,12 @@
+     McpActionType mClearFaultAction;
+     McpActionType mSetSpeedAction;
+     McpActionType mGetMotorValueAction;
++    McpActionType mGetVoltageThresholdsAction;
++    uint16_t mOverVoltageThreshold;
++    uint16_t mUnderVoltageThreshold;
++    uint8_t mThresholdsRaw[8];
++    uint16_t mThresholdsRawSize;
++    uint8_t mThresholdsStatus;
+ 
+     int32_t mSpeedRef;
+     McpMotorValueType mMotorValue;
+diff -ru /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/src/mcpManager.c /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/src/mcpManager.c
+--- /home/john/stMcp/LinuxcncMcp/lib/MotorControlProtocol/mcp/src/mcpManager.c	2025-01-26 10:59:09.567853741 +0000
++++ /tmp/f10d/LinuxcncMcp/lib/MotorControlProtocol/mcp/src/mcpManager.c	2026-12-13 03:30:38.707563276 +0000
+@@ -1,4 +1,5 @@
+ #include "mcpManager.h"
++#include "mcpRegisterDefinition.h"
+ #include "mcpCommandMessage.h"
+ #include "mcpGetRegisterMessage.h"
+ #include "mcpResponseMessage.h"
+@@ -14,6 +15,7 @@
+ static void SetSpeed(struct McpManager *self, int32_t aSpeedRpm);
+ static void GetMotorValue(struct McpManager *self,
+                           McpMotorValueType *aMotorValue);
++static void ReadVoltageThresholds(struct McpManager *self);
+ 
+ // Private Function
+ static void QueueAction(McpManagerType *self, McpActionType *aAction);
+@@ -125,6 +127,15 @@
+     aMotorValue->speedReference = self->mMotorValue.speedReference;
+     aMotorValue->status = self->mMotorValue.status;
+ }
++void ReadVoltageThresholds(struct McpManager *self) {
++    if (MASE_COMPLETE == self->mGetVoltageThresholdsAction.mStatus ||
++        MASE_ERROR == self->mGetVoltageThresholdsAction.mStatus ||
++        MASE_NONE == self->mGetVoltageThresholdsAction.mStatus) {
++        self->mGetVoltageThresholdsAction.mAction = MAE_GET_VOLTAGE_THRESHOLDS;
++        self->mGetVoltageThresholdsAction.mStatus = MASE_NONE;
++        QueueAction(self, &self->mGetVoltageThresholdsAction);
++    }
++}
+ void QueueAction(McpManagerType *self, McpActionType *aAction) {
+     if (NULL != aAction) {
+         if (false == self->mMcpActionQueue.IsFull(&self->mMcpActionQueue)) {
+@@ -174,6 +185,24 @@
+             &tmpMessage, self->mAspepPacketAction.mPayload,
+             MAX_SEND_PAYLOAD_SIZE, &self->mAspepPacketAction.mPayloadSize);
+         break;
++    case MAE_GET_VOLTAGE_THRESHOLDS:
++        /* GET_DATA_ELEMENT of two 16-bit registers: over- and under-voltage
++         * threshold. Read only. */
++        mcpCommandMessage.commandId = MCIE_GET_DATA_ELEMENT;
++        McpCommandMessageFillBuffer(
++            &mcpCommandMessage, self->mAspepPacketAction.mPayload,
++            MAX_SEND_PAYLOAD_SIZE, &self->mAspepPacketAction.mPayloadSize);
++        {
++            uint16_t ids[2] = {
++                GetRegisterId16BitType(MR16I_REG_OVERVOLTAGETHRESHOLD, 1U),
++                GetRegisterId16BitType(MR16I_REG_UNDERVOLTAGETHRESHOLD, 1U)};
++            for (int i = 0; i < 2; i++) {
++                self->mAspepPacketAction.mPayload[MCP_COMMAND_MESSAGE_HEADER_SIZE + 2 * i] = ids[i] & 0xFF;
++                self->mAspepPacketAction.mPayload[MCP_COMMAND_MESSAGE_HEADER_SIZE + 2 * i + 1] = (ids[i] >> 8) & 0xFF;
++            }
++            self->mAspepPacketAction.mPayloadSize = MCP_COMMAND_MESSAGE_HEADER_SIZE + 4U;
++        }
++        break;
+     case MAE_GET_MOTOR_VALUE:
+         McpGetMotorValueMessageFillBuffer(
+             self->mAspepPacketAction.mPayload, MAX_SEND_PAYLOAD_SIZE,
+@@ -193,6 +222,22 @@
+     MCP_ERROR_TYPE retError = McpResponseMessageRetriveFromBuffer(
+         &responseMessage, self->mAspepPacketAction.mResponsePayload,
+         self->mAspepPacketAction.mResponsePayloadSize);
++    if (MEE_NO_ERROR == retError &&
++        MAE_GET_VOLTAGE_THRESHOLDS == aAction->mAction) {
++        /* Keep the raw reply (values + status byte) for the log. */
++        uint16_t n = self->mAspepPacketAction.mResponsePayloadSize;
++        self->mThresholdsRawSize = n;
++        for (uint16_t i = 0; i < n && i < sizeof(self->mThresholdsRaw); i++) {
++            self->mThresholdsRaw[i] = self->mAspepPacketAction.mResponsePayload[i];
++        }

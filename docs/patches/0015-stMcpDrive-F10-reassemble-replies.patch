@@ -1,0 +1,135 @@
+--- /tmp/claude-1000/s/995396933850/scratchpad/f10d/aspepDriver.h.0014	2026-12-12 22:47:28.370864771 -0500
++++ aspep/inc/aspepDriver.h	2026-12-12 22:47:28.378864783 -0500
+@@ -34,6 +34,10 @@
+     uint8_t mWritePayloadBuffer[WRITE_BUFFER_SIZE];
+     uint16_t mWritePayloadSize;
+     uint32_t mTimeoutCounter;
++    /* F-10 patch 0015: bytes of the current reply received so far. A reply
++     * can arrive split across two read() calls. */
++    uint8_t mRxAccum[READ_BUFFER_SIZE];
++    uint16_t mRxCount;
+ 
+ } AspepDriverType;
+ 
+--- /tmp/claude-1000/s/995396933850/scratchpad/f10d/aspepDriver.c.0014	2026-12-12 22:47:28.366864766 -0500
++++ aspep/src/aspepDriver.c	2026-12-12 22:47:28.378864783 -0500
+@@ -1,6 +1,8 @@
+ #include "aspepDriver.h"
+ #include "aspepProtocol.h"
++#include "aspepHeaderWithPayload.h"
+ #include <stddef.h>
++#include <string.h>
+ #include <stdio.h>
+ #include <time.h>
+ 
+@@ -109,6 +111,28 @@
+     return MAX_ASYNC_PAYLOAD_SIZE;
+ }
+ 
++/* F-10 patch 0015: size of the whole packet that starts in aBuffer, from its
++ * header. 0 = header not complete yet. If the header CRC is wrong, or the type
++ * has no payload, the packet is the 4-byte header. */
++static uint16_t ExpectedPacketSize(const uint8_t aBuffer[], uint16_t aCount) {
++    if (ASPEP_HEADER_SIZE > aCount) {
++        return 0U;
++    }
++    if (!AspepValidateCrc(aBuffer, ASPEP_HEADER_SIZE)) {
++        return ASPEP_HEADER_SIZE;
++    }
++    const uint8_t type = aBuffer[0] & 0x0FU;
++    if (APE_REQUEST_ASYNC != type && APE_RESPONSE != type) {
++        return ASPEP_HEADER_SIZE;
++    }
++    AspepHeaderWithPayloadType tmp = {.type = APE_BEACON, .payloadLength = 0U};
++    if (AEE_NO_ERROR !=
++        AspepHeaderWithPayloadRetriveFromBuffer(&tmp, aBuffer, ASPEP_HEADER_SIZE)) {
++        return ASPEP_HEADER_SIZE;
++    }
++    return ASPEP_HEADER_SIZE + tmp.payloadLength;
++}
++
+ ASPEP_ERROR_TYPE Update(AspepDriverType *self, uint32_t aStepDelayNs) {
+     // The return value is used to detect if the connection is lost or in error;
+     ASPEP_ERROR_TYPE retError = AEE_NO_ERROR;
+@@ -118,8 +142,29 @@
+ 
+     if (0 < byteReceive) {
+         if (NULL != self->mCurrentPacketAction) {
++            /* F-10 patch 0015: collect the reply until it is complete. */
++            uint16_t room = READ_BUFFER_SIZE - self->mRxCount;
++            uint16_t take = (byteReceive < room) ? (uint16_t)byteReceive : room;
++            memcpy(&self->mRxAccum[self->mRxCount], self->mReadBuffer, take);
++            self->mRxCount += take;
++            uint16_t expected = ExpectedPacketSize(self->mRxAccum, self->mRxCount);
++            if ((0U == expected || self->mRxCount < expected) &&
++                self->mRxCount < READ_BUFFER_SIZE) {
++                DiagLog("rx partial reply, waiting for the rest", 0,
++                        self->mCurrentPacketAction->mHeader,
++                        self->mCurrentPacketAction->mStatus,
++                        self->mTimeoutCounter, self->mRxAccum, self->mRxCount);
++                goto rx_done;
++            }
++            uint16_t packetSize = (0U != expected && expected < self->mRxCount)
++                                      ? expected : self->mRxCount;
++            if (packetSize < self->mRxCount) {
++                DiagLog("rx extra bytes after the reply (dropped)", 0, NULL, 0,
++                        0U, &self->mRxAccum[packetSize],
++                        self->mRxCount - packetSize);
++            }
+             retError = AspepAnalyseBuffer(
+-                self->mReadBuffer, byteReceive,
++                self->mRxAccum, packetSize,
+                 self->mCurrentPacketAction->mResponseHeader,
+                 self->mCurrentPacketAction->mResponsePayload,
+                 self->mCurrentPacketAction->mResponsePayloadBufferSize,
+@@ -140,7 +185,7 @@
+                 DiagLog("rx parse error", retError,
+                         self->mCurrentPacketAction->mHeader,
+                         self->mCurrentPacketAction->mStatus,
+-                        self->mTimeoutCounter, self->mReadBuffer, byteReceive);
++                        self->mTimeoutCounter, self->mRxAccum, packetSize);
+                 self->mCurrentPacketAction->mResponseHeader[0] = 0U;
+                 self->mCurrentPacketAction->mResponseHeader[1] = 0U;
+                 self->mCurrentPacketAction->mResponseHeader[2] = 0U;
+@@ -149,6 +194,7 @@
+                 self->mCurrentPacketAction->mResponsePayloadSize = 0U;
+                 // Error while parsing receive buffer
+             }
++            self->mRxCount = 0U;
+         } else {
+             // No current packet action
+             DiagLog("rx unexpected bytes", 0, NULL, 0, 0U, self->mReadBuffer,
+@@ -158,6 +204,7 @@
+         // No byte received
+     }
+ 
++rx_done:
+     if (NULL == self->mCurrentPacketAction) {
+         self->mCurrentPacketAction = PopPacketAction(self);
+         if (NULL != self->mCurrentPacketAction) {
+@@ -172,6 +219,7 @@
+                                                  self->mWriteHeaderBuffer,
+                                                  ASPEP_HEADER_SIZE);
+                 gDiagTx++;
++                self->mRxCount = 0U;
+                 self->mCurrentPacketAction->mStatus = APSE_HEADER_SENT;
+                 self->mTimeoutCounter = 0U;
+ 
+@@ -191,7 +239,8 @@
+                 DiagLog("rx timeout", AEE_CONNECTION_TIMEOUT,
+                         self->mCurrentPacketAction->mHeader,
+                         self->mCurrentPacketAction->mStatus,
+-                        self->mTimeoutCounter, NULL, 0);
++                        self->mTimeoutCounter, self->mRxAccum, self->mRxCount);
++                self->mRxCount = 0U;
+                 self->mCurrentPacketAction->mStatus = APSE_TIMEOUT;
+                 self->mCurrentPacketAction = NULL;
+                 retError = AEE_CONNECTION_TIMEOUT;
+@@ -266,5 +315,6 @@
+     // aAspepDriver->mWritePayloadBuffer[WRITE_BUFFER_SIZE] = {0U};
+     aAspepDriver->mWritePayloadSize = 0U;
+     aAspepDriver->mTimeoutCounter = 0U;
++    aAspepDriver->mRxCount = 0U;
+     InitQueue(&aAspepDriver->mPacketActionQueue);
+ }
+\ No newline at end of file

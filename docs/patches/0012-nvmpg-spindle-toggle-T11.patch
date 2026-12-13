@@ -1,0 +1,39 @@
+diff --git a/lathe-remora-nv-mpg.hal b/lathe-remora-nv-mpg.hal
+index 6b04c97..de17a8a 100644
+--- a/lathe-remora-nv-mpg.hal
++++ b/lathe-remora-nv-mpg.hal
+@@ -66,7 +66,32 @@
+ #	net encoder-counts => axis.y.jog-counts
+ 	net encoder-counts => axis.z.jog-counts
+ 
+-	# T-11 pendant buttons (owner's choice 2026-12-13): Home -> Home All, Spindle -> M3 S100.
++	# T-11 pendant buttons (owner's choice 2026-12-13): Home -> Home All, Spindle -> toggle M3 S100 / stop.
+ 	# Spindle, Home, GotoZ, Zero, 1/2 = NVMPGinput 2, 4, 5, 6, 7; GotoZ, Zero and 1/2 are left unassigned.
+ 	net mpg-btn-home		remora.NVMPGinput.4		=> halui.home-all
+-	net mpg-btn-spindle		remora.NVMPGinput.2		=> halui.mdi-command-00
++
++	# Spindle button toggle (patch 0012). The decision is taken only on the rising edge of the button,
++	# from the spindle state at that instant, so holding the button while the spindle starts cannot stop it.
++	# Each request is stretched to 200 ms so the user-space halui (polling) sees it.
++	loadrt edge names=mpg-sp-edge
++	loadrt not names=mpg-sp-not
++	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and
++	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os
++	addf mpg-sp-edge		servo-thread
++	addf mpg-sp-not			servo-thread
++	addf mpg-sp-start-and	servo-thread
++	addf mpg-sp-stop-and	servo-thread
++	addf mpg-sp-start-os	servo-thread
++	addf mpg-sp-stop-os		servo-thread
++	setp mpg-sp-edge.both		FALSE
++	setp mpg-sp-edge.in-edge	FALSE		# rising edge, one servo period
++	setp mpg-sp-start-os.width	0.2
++	setp mpg-sp-stop-os.width	0.2
++	net mpg-btn-spindle		remora.NVMPGinput.2		=> mpg-sp-edge.in
++	net mpg-sp-press		mpg-sp-edge.out			=> mpg-sp-start-and.in0 mpg-sp-stop-and.in0
++	net spindle-on									=> mpg-sp-not.in mpg-sp-stop-and.in1
++	net mpg-sp-is-off		mpg-sp-not.out			=> mpg-sp-start-and.in1
++	net mpg-sp-start-req	mpg-sp-start-and.out	=> mpg-sp-start-os.in
++	net mpg-sp-stop-req		mpg-sp-stop-and.out		=> mpg-sp-stop-os.in
++	net mpg-sp-start		mpg-sp-start-os.out		=> halui.mdi-command-00
++	net mpg-sp-stop			mpg-sp-stop-os.out		=> halui.spindle.0.stop

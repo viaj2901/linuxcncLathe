@@ -1,0 +1,28 @@
+%
+(T-09.3b G33 test thread in SCRAP stock - pitch 1.0, 3 light passes)
+(Before: threading tool in the post, touched off X by diameter and Z on the face)
+(Stock diameter 25.17; radial depth 0.10 then 0.20 then spring pass at 0.20)
+G7 G18 G21 G90 G94 G40 G54
+G0 X30 Z5
+M3 S200
+G4 P3
+(pass 1)
+G0 X24.97 Z5
+G33 Z-15 K1
+G0 X30
+G0 Z5
+M0 (CHECK: one clean helix scratch? Cycle Start to continue)
+(pass 2)
+G0 X24.77 Z5
+G33 Z-15 K1
+G0 X30
+G0 Z5
+(pass 3 spring pass, same depth)
+G0 X24.77 Z5
+G33 Z-15 K1
+G0 X30
+G0 Z5
+M5
+G0 X40 Z20
+M2
+%

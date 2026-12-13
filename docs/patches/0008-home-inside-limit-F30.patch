@@ -1,0 +1,26 @@
+diff --git a/lathe-remora-ec500.ini b/lathe-remora-ec500.ini
+index 66304b6..f26052e 100644
+--- a/lathe-remora-ec500.ini
++++ b/lathe-remora-ec500.ini
+@@ -94,7 +94,9 @@ MAX_LIMIT = 0.0
+ 
+ [JOINT_0]
+ TYPE = LINEAR
+-HOME = 0.0
++# F-30: park 0.05 mm inside the axis/joint limit (0) after homing, so pos-fb rounding
++# never reads above the limit ("Motion enabled after reaching a coordinate soft limit" note)
++HOME = -0.05
+ MIN_LIMIT = -120.0
+ # F-30: 0.5 mm above HOME (0.0) so a machine-off with pos-fb a few um above 0 is not a soft-limit fault;
+ # [AXIS_*] MAX_LIMIT stays 0 so programs still cannot go past 0. The home switch is further out (HOME_OFFSET).
+@@ -130,7 +132,9 @@ MAX_LIMIT = 0
+ 
+ [JOINT_1]
+ TYPE = LINEAR
+-HOME = 0.0
++# F-30: park 0.05 mm inside the axis/joint limit (0) after homing, so pos-fb rounding
++# never reads above the limit ("Motion enabled after reaching a coordinate soft limit" note)
++HOME = -0.05
+ MIN_LIMIT = -300.0
+ # F-30: 0.5 mm above HOME (0.0) so a machine-off with pos-fb a few um above 0 is not a soft-limit fault;
+ # [AXIS_*] MAX_LIMIT stays 0 so programs still cannot go past 0. The home switch is further out (HOME_OFFSET).
