@@ -372,3 +372,24 @@ Change (`Lathe/Src/mc_tasks.c`, USER CODE sections only, so CubeMX/MC Workbench 
 Margin: `stMcpDrive` sends about 62 requests per second (one every 16 ms; measured on the Pi: 11 101 in 180 s); the longest normal gap is one 100 ms host timeout plus retry. 0.5 s matches the LinuxCNC watchdog of patch 0017.
 
 Rollback: flash the tag `as-flashed-2025-01-31` (`Lathe/STM32CubeIDE/Debug/Lathe.elf`, SHA-256 `75e7a4d8…3ced64`). The flash script also saves the flash content before writing (`C:\Users\Public\jlink\before-f06.bin`).
+
+## 0019-ec500-link-guard-F33.patch
+
+EC500 link guard (F-33, also closes F-02). Status: **installed 2026-12-13**, live tests T-13 pending.
+
+| Change | File |
+|---|---|
+| New file. Latches a "position no longer trusted" event while a joint is homed: **a)** `remora.status` falls while `remora.enable` is still on (Ethernet ERROR, bad payload, EC500 E-stop; a normal E-stop or machine-off drops `remora.enable` first, so it does not trigger), or **b)** X or Z `pos-fb` jumps ≥ 2 mm in one 1 ms servo period (`ddt` + `wcomp` ±2000 mm/s; MAX_VELOCITY is 11 mm/s, the largest normal spike-filter step in the logs is ≈ 1400 counts = 0.03 mm, the 2026-12-13 reset jumps were 648 666 and 777 284 counts). While latched: `iocontrol.0.emc-enable-in` is held off (E-stop), the message "EC500 link lost or position jump - X and Z un-homed - Home All before continuing" is shown, and once `motion.motion-enabled` is off, `halui.joint.0/1.unhome` are raised. The latch clears when neither joint is homed | `ec500-link-guard.hal` |
+| `remora-status` no longer drives `iocontrol.0.emc-enable-in` directly (it goes through the guard's `and2`) | `lathe-remora-ec500.hal` |
+| New HALFILE `ec500-link-guard.hal` after `st-mcp-drive.hal`. `NO_FORCE_HOMING = 0`: MDI and programs are refused until X and Z are homed | `lathe-remora-ec500.ini` |
+| The `ec500-*` instances of `edge`, `not`, `and2` (in `lathe-remora-nv-mpg.hal`) and of `or2`, `message` (in `st-mcp-drive.hal`) are added to the existing `loadrt` lines (one `loadrt` per component, see 0017d). Stale watchdog comment updated (heartbeat ≈ 60/s; firmware timeout exists since 0018) | `lathe-remora-nv-mpg.hal`, `st-mcp-drive.hal` |
+
+Why un-home only once motion is disabled: LinuxCNC refuses to un-home in teleop (world) mode ("must be in joint mode or disabled to unhome"); task accepts `EMC_JOINT_UNHOME` in the ESTOP state (checked in the 2.9.3 source, `emctaskmain.cc`, `command.c`, `homing.c`).
+
+After an event: the machine goes to E-stop and both joints are un-homed. Reset the E-stop (if the link is back), machine on, **Home All**. Work offsets set before the event are valid again after the new homing; offsets set *after* an event without re-homing would be wrong, which this now prevents.
+
+Side effects of `NO_FORCE_HOMING = 0`: before homing, no MDI (including the pendant Spindle button, which uses `halui.mdi-command-00`) and no world-mode jogging (the pendant jogs `axis.x/z`); jog in joint mode from AXIS, or home first.
+
+Test: offline `halrun` test of the guard logic with stand-in signals (`0019-test/mk-guard-test.sh` builds the test HAL file, `0019-test/guard-run.sh` runs it; copied to `/tmp` on the Pi, runs only while LinuxCNC is stopped), then the live tests T-13.
+
+Offline test 2026-12-13 (LinuxCNC stopped): 16/16 lines as expected: normal E-stop no trip; link lost while enabled latches and holds E-stop, un-home only once motion is off, latch clears only when both joints are un-homed; X steps 0.03 and 1.47 mm no trip; X −17.53 mm and Z +14.63 mm jumps trip; jump while un-homed no trip; message shown once per trip.

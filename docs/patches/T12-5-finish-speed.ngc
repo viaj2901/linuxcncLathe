@@ -1,0 +1,35 @@
+(T-12.5 finish test, round 1: spindle speed - 6061, front tool, DCMT, M3)
+(Prep pass to 19.2 at S800, then one finish pass at 19.0 = 0.1 mm radial)
+(cut in 5 mm bands, one speed per band, feed 0.08 mm/rev in all bands)
+(band 1 Z0 to -5 S300, band 2 -5 to -10 S600, band 3 -10 to -15 S900)
+(band 4 -15 to -20 S1200, band 5 -20 to -25 S1500)
+(At each band change the feed stops until the new speed is reached: a ring marks the border)
+(Start with the tool at X26.5 Z5 or further out)
+G7 G18 G21 G90 G40 G54
+G95
+G0 X26.5 Z2
+M3 S800
+G4 P8
+(prep pass)
+G0 X19.2
+G1 Z-26 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(finish pass, speed bands)
+S300
+G4 P4
+G0 X19.0
+G1 Z-5 F0.08
+S600
+G1 Z-10 F0.08
+S900
+G1 Z-15 F0.08
+S1200
+G1 Z-20 F0.08
+S1500
+G1 Z-25 F0.08
+G1 X26.5 F0.1
+G0 Z5
+M5
+G94
+M2

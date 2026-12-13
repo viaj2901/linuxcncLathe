@@ -276,6 +276,21 @@ Stock: scrap 6061 aluminium, D ≈ 25.5 mm at the chuck, ≈ 22.8 mm at the end,
 | 12.2 | Touch off Z on the end face, clean-up pass(es) to a true cylinder, measure D with calipers, touch off X (T-10 method) | true cylinder, known D | ⚠️ 2026-12-13: touch-off Z 0.1 on the face, X 25.59 (D 25.39 + paper) at Z−36.7; check moves OK. `T12-2-cleanup.ngc` (5 passes 24.6 → 21.5, S800, 0.08 mm/rev, Z0 → −33) ran without fault. **Spindle held speed**: mean 797–799 rpm per pass, dips to 755–762 (−5 %), sd ≈ 9 rpm; power 76–90 W in air, 95–136 W mean cutting (peaks 194 W); bus 45–46 V; drive 33 → 39 °C. **Part:** D 21.90 / 21.94 / 21.75 at 5 / 15 / 25 mm from the end for 21.5 commanded (**0.25–0.44 mm oversize**), heavy vibration, poor finish with thread-like marks. See F-31 |
 | 12.3 | S300, G95 F0.08, passes Z0 → −25 at radial depth 0.25, 0.5, 0.75 mm | speed drop and recovery recorded; no fault, no stall | ✅ 2026-12-13 `T12-3-lowrpm-load.ngc`, no fault, no stall, bus 45–46 V, drive ≤ 37 °C. Air S300: 302 rpm, 28 W. **A** spring pass 21.5: 301.2 rpm mean, 33 W. **B** 0.25 mm: 301.2 mean (sd 3.7), 43 W (+15 W). **C** 0.3 mm: 301.2 mean (sd 4.1), 45 W (+17 W, ≈ 0.5 Nm at the spindle). **Entry dip** ≈ −5 % (283–286 rpm), back to 297+ after ≈ 3 s: slow recovery, the same slow integral as the start-up creep (12.1). The mean speed is exact; the load is small because the tool post flex limits the depth (F-31). One encoder sample read −301 rpm at 15:09:18 (single spike) |
 | 12.4 | Same at S150 (and S600 for comparison), radial depth 0.25 mm | as 12.3 | ✅ **D** S150 0.25 mm: 151.4 rpm mean (sd 3.6), 23 W (+10 W over 13 W in air); entry dip −8 % (140), recovered after ≈ 5 s. **E** S600 0.25 mm: 600.4 mean (sd 6.3), 96 W (+31 W); entry dip −2 % (587), recovered after ≈ 2 s. Part after E (19.4 commanded): **19.95** (+0.55, F-31) |
+| 12.5 | Finish, round 1 (`T12-5-finish-speed.ngc`): new DCMT insert, tool on centre, 20 mm overhang. Prep 19.2 at S800, finish 19.0 (0.1 mm radial), F0.08, bands S300 / 600 / 900 / 1200 / 1500 | best speed | ✅ 2026-12-13: **S1500 best** (owner): only a very small wave, **D 19.09** (+0.09, was +0.55 at S600 with 0.25 mm depth). S300–1200: waves, spacing now under ≈ 0.3 mm (was ≈ 0.9 mm in T-12.4), so the spacing changes with the conditions: tool chatter, not something tied to spindle rotation. Speed held in every band (sd 4–7 rpm); power 38 / 79 / 125 / 177 / 225 W. Bus peak **49 V** at M5 from 1500 (trip 52 V) |
+| 12.6 | Finish, round 2 (`T12-6-finish-feed.ngc`): S1500, prep 18.8, finish 18.6, bands F0.05 / 0.08 / 0.12 / 0.16 / 0.20 | best feed | |
+
+## T-13: EC500 link guard (F-33, patch 0019)
+
+Goal: a lost EC500 link or a step-counter jump must never leave the joints "homed" in a shifted frame. No tool near the part, spindle off. Watch the AXIS message and the homed icons.
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| 13.1 | Offline `halrun` test of the guard logic (`patches/0019-test/`, LinuxCNC stopped) | every line as expected | ✅ 2026-12-13, 16/16 |
+| 13.2 | Start LinuxCNC with 0019, machine on, not homed: MDI `G0 X0` | LinuxCNC starts, no guard message; MDI refused (not homed) | |
+| 13.3 | Home All, then normal E-stop (F1), reset, machine on; then machine off/on (F2) | joints stay homed, no message | |
+| 13.4 | Homed, jog X and Z at full rapid (11 mm/s) for ≥ 5 s each way | no trip (spike filter steps stay < 2 mm) | |
+| 13.5 | Homed, machine on: pull the EC500 Ethernet cable for ≈ 3 s, plug it back | E-stop, message, X and Z un-homed. After reset + machine on + Home All, positions as before | |
+| 13.6 | Homed, machine off: simulate a feedback jump (`unlinkp ec500-x-ddt.in`, `setp` 0 then 20, re-link `j0pos-fb`) | E-stop, message, both un-homed | |
 
 ## Results summary
 

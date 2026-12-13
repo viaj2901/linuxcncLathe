@@ -1,0 +1,175 @@
+diff --git a/ec500-link-guard.hal b/ec500-link-guard.hal
+new file mode 100644
+index 0000000..26bc83c
+--- /dev/null
++++ b/ec500-link-guard.hal
+@@ -0,0 +1,82 @@
++# F-33 (patch 0019): EC500 link guard.
++#
++# Problem: when the Ethernet link to the EC500 drops, or the EC500 restarts, its
++# step counters can come back from zero. remora.joint.N.pos-fb then jumps and
++# LinuxCNC keeps the joints "homed" in a shifted frame. Work offsets set after
++# that are wrong once the machine is homed again (2026-12-13 collision).
++#
++# Guard: if either event below happens while a joint is homed, latch it:
++#   a) remora.status falls while remora.enable is still on (Ethernet ERROR, bad
++#      payload, EC500 E-stop). A normal E-stop or machine-off first drops
++#      remora.enable, so it does not trigger this.
++#   b) pos-fb of X or Z jumps more than 2 mm in one 1 ms servo period
++#      (|ddt| >= 2000 mm/s; MAX_VELOCITY is 11 mm/s, the largest normal step
++#      seen in the logs is about 1400 counts = 0.03 mm).
++# While latched: emc-enable-in is held off (E-stop) and the message below is shown.
++# As soon as motion is disabled, halui un-homes both joints; when neither joint
++# is homed the latch clears and the E-stop can be reset. Home All again before
++# any MDI or program ([TRAJ] NO_FORCE_HOMING = 0 enforces this).
++#
++# edge, not, and2, or2 and message instances (ec500-*) are loaded with the other
++# instances in lathe-remora-nv-mpg.hal and st-mcp-drive.hal: each realtime
++# component can be loaded only once.
++
++loadrt ddt names=ec500-x-ddt,ec500-z-ddt
++loadrt wcomp names=ec500-x-win,ec500-z-win
++loadrt flipflop names=ec500-lost-latch
++
++addf ec500-status-fall	servo-thread
++addf ec500-loss-and	servo-thread
++addf ec500-x-ddt	servo-thread
++addf ec500-z-ddt	servo-thread
++addf ec500-x-win	servo-thread
++addf ec500-z-win	servo-thread
++addf ec500-fb-ok	servo-thread
++addf ec500-fb-jump	servo-thread
++addf ec500-event	servo-thread
++addf ec500-any-homed	servo-thread
++addf ec500-none-homed	servo-thread
++addf ec500-lost-latch	servo-thread
++addf ec500-enable-and	servo-thread
++addf ec500-motion-off	servo-thread
++addf ec500-unhome-and	servo-thread
++addf ec500-link-msg	servo-thread
++
++# a) link lost while enabled
++setp ec500-status-fall.both	FALSE
++setp ec500-status-fall.in-edge	TRUE	# TRUE = falling edge
++net remora-status			=> ec500-status-fall.in ec500-enable-and.in0
++net ec500-status-fell	ec500-status-fall.out	=> ec500-loss-and.in0
++net user-enable-out			=> ec500-loss-and.in1
++
++# b) position feedback jump
++setp ec500-x-win.min	-2000
++setp ec500-x-win.max	 2000
++setp ec500-z-win.min	-2000
++setp ec500-z-win.max	 2000
++net j0pos-fb				=> ec500-x-ddt.in
++net j1pos-fb				=> ec500-z-ddt.in
++net ec500-x-vel		ec500-x-ddt.out		=> ec500-x-win.in
++net ec500-z-vel		ec500-z-ddt.out		=> ec500-z-win.in
++net ec500-x-fb-ok	ec500-x-win.out		=> ec500-fb-ok.in0
++net ec500-z-fb-ok	ec500-z-win.out		=> ec500-fb-ok.in1
++net ec500-fb-ok		ec500-fb-ok.out		=> ec500-fb-jump.in
++
++# latch, cleared when neither joint is homed
++net ec500-link-loss	ec500-loss-and.out	=> ec500-event.in0
++net ec500-fb-jumped	ec500-fb-jump.out	=> ec500-event.in1
++net ec500-event		ec500-event.out		=> ec500-lost-latch.set
++net ec500-x-homed	joint.0.homed		=> ec500-any-homed.in0
++net ec500-z-homed	joint.1.homed		=> ec500-any-homed.in1
++net ec500-any-homed	ec500-any-homed.out	=> ec500-none-homed.in
++net ec500-none-homed	ec500-none-homed.out	=> ec500-lost-latch.reset
++net ec500-lost		ec500-lost-latch.out	=> ec500-unhome-and.in0 ec500-link-msg.trigger
++
++# E-stop chain: Remora comms OK and no un-cleared position loss
++net ec500-not-lost	ec500-lost-latch.out-not => ec500-enable-and.in1
++net ec500-enable-ok	ec500-enable-and.out	=> iocontrol.0.emc-enable-in
++
++# un-home both joints once motion is disabled (halui acts on the rising edge)
++net ec500-motion-on	motion.motion-enabled	=> ec500-motion-off.in
++net ec500-motion-off	ec500-motion-off.out	=> ec500-unhome-and.in1
++net ec500-unhome	ec500-unhome-and.out	=> halui.joint.0.unhome halui.joint.1.unhome
+diff --git a/lathe-remora-ec500.hal b/lathe-remora-ec500.hal
+index c75d4d2..c6572c4 100644
+--- a/lathe-remora-ec500.hal
++++ b/lathe-remora-ec500.hal
+@@ -14,7 +14,9 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
+ 
+ 	net user-enable-out		<= iocontrol.0.user-enable-out		=> remora.enable
+ 	net user-request-enable <= iocontrol.0.user-request-enable	=> remora.reset
+-	net remora-status 		<= remora.status 				=> iocontrol.0.emc-enable-in
++	net remora-status 		<= remora.status
++	# F-33 (patch 0019): remora-status reaches iocontrol.0.emc-enable-in through
++	# the EC500 link guard in ec500-link-guard.hal
+ 
+ 
+ # add the remora and motion functions to threads
+diff --git a/lathe-remora-ec500.ini b/lathe-remora-ec500.ini
+index 00da37a..c72edf2 100644
+--- a/lathe-remora-ec500.ini
++++ b/lathe-remora-ec500.ini
+@@ -64,6 +64,7 @@ HALFILE = lathe-remora-ec500.hal
+ # remove comment from next line to enable the NVEM NVMPG
+ HALFILE = lathe-remora-nv-mpg.hal
+ HALFILE = st-mcp-drive.hal
++HALFILE = ec500-link-guard.hal
+ HALFILE = myLathe.hal
+ HALFILE = axis_manualtoolchange.hal
+ POSTGUI_HALFILE = postgui_call_list.hal
+@@ -83,7 +84,8 @@ MAX_LINEAR_VELOCITY = 11
+ #If set to a non-empty value, the joint positions are stored between runs in this file.
+ #POSITION_FILE = position.txt 
+ #Setting NO_FORCE_HOMING = 1 allows the user to make MDI moves and run programs without homing the machine first.
+-NO_FORCE_HOMING = 1 
++# F-33 (patch 0019): 0 = MDI and programs are refused until X and Z are homed.
++NO_FORCE_HOMING = 0
+ 
+ [EMCIO]
+ EMCIO = io
+diff --git a/lathe-remora-nv-mpg.hal b/lathe-remora-nv-mpg.hal
+index 47be8ac..671e1d1 100644
+--- a/lathe-remora-nv-mpg.hal
++++ b/lathe-remora-nv-mpg.hal
+@@ -74,10 +74,11 @@
+ 	# from the spindle state at that instant, so holding the button while the spindle starts cannot stop it.
+ 	# Each request is stretched to 200 ms so the user-space halui (polling) sees it.
+ 	# A realtime component can be loaded only once: these lines also create the
+-	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017).
+-	loadrt edge names=mpg-sp-edge,spindle-hb-edge
+-	loadrt not names=mpg-sp-not,spindle-hb-dead
+-	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip
++	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017)
++	# and the EC500 link guard instances (ec500-*) in ec500-link-guard.hal (F-33).
++	loadrt edge names=mpg-sp-edge,spindle-hb-edge,ec500-status-fall
++	loadrt not names=mpg-sp-not,spindle-hb-dead,ec500-fb-jump,ec500-none-homed,ec500-motion-off
++	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip,ec500-loss-and,ec500-fb-ok,ec500-enable-and,ec500-unhome-and
+ 	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os,spindle-hb-alive
+ 	addf mpg-sp-edge		servo-thread
+ 	addf mpg-sp-not			servo-thread
+diff --git a/st-mcp-drive.hal b/st-mcp-drive.hal
+index b64510b..95c1670 100644
+--- a/st-mcp-drive.hal
++++ b/st-mcp-drive.hal
+@@ -61,18 +61,18 @@ net user-request-enable <= iocontrol.0.user-request-enable	=> spindle-vfd.err-re
+ 
+ # F-06 (patch 0017): spindle link watchdog.
+ # stMcpDrive toggles spindle-vfd.heartbeat on every fresh status reply from the
+-# drive (about 50-150 per second). If no toggle arrives for 0.5 s while the
++# drive (about 60 per second). If no toggle arrives for 0.5 s while the
+ # spindle is on, spindle.0.amp-fault-in is raised: LinuxCNC switches the machine
+ # off and shows the message below. This covers a lost serial link, a drive that
+ # stops answering and a hung stMcpDrive. A normal reconnect takes 0.1-0.2 s.
+-# Limit: the drive firmware has no command timeout, so with a dead link the
+-# spindle itself keeps its last speed until the link returns (stMcpDrive then
+-# sends Stop because spindle-on is off). Stop it with the 48 V switch or E-stop.
++# The drive firmware (patch 0018) also stops the motor by itself after 0.5 s
++# without a command, so a dead link stops the spindle at both ends.
+ # edge, oneshot, not and and2 instances (spindle-hb-edge, spindle-hb-alive,
+ # spindle-hb-dead, spindle-link-trip) are loaded in lathe-remora-nv-mpg.hal:
+-# each realtime component can be loaded only once.
+-loadrt or2 names=spindle-fault-or
+-loadrt message names=spindle-link-msg messages="Spindle drive link lost (no reply for 0.5 s) - machine switched off"
++# each realtime component can be loaded only once. The or2 and message lines
++# below also load the ec500-* instances used by ec500-link-guard.hal (F-33).
++loadrt or2 names=spindle-fault-or,ec500-event,ec500-any-homed
++loadrt message names=spindle-link-msg,ec500-link-msg messages="Spindle drive link lost (no reply for 0.5 s) - machine switched off,EC500 link lost or position jump - X and Z un-homed - Home All before continuing"
+ addf spindle-hb-edge	servo-thread
+ addf spindle-hb-alive	servo-thread
+ addf spindle-hb-dead	servo-thread

@@ -74,10 +74,11 @@
 	# from the spindle state at that instant, so holding the button while the spindle starts cannot stop it.
 	# Each request is stretched to 200 ms so the user-space halui (polling) sees it.
 	# A realtime component can be loaded only once: these lines also create the
-	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017).
-	loadrt edge names=mpg-sp-edge,spindle-hb-edge
-	loadrt not names=mpg-sp-not,spindle-hb-dead
-	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip
+	# spindle link watchdog instances used in st-mcp-drive.hal (F-06, patch 0017)
+	# and the EC500 link guard instances (ec500-*) in ec500-link-guard.hal (F-33).
+	loadrt edge names=mpg-sp-edge,spindle-hb-edge,ec500-status-fall
+	loadrt not names=mpg-sp-not,spindle-hb-dead,ec500-fb-jump,ec500-none-homed,ec500-motion-off
+	loadrt and2 names=mpg-sp-start-and,mpg-sp-stop-and,spindle-link-trip,ec500-loss-and,ec500-fb-ok,ec500-enable-and,ec500-unhome-and
 	loadrt oneshot names=mpg-sp-start-os,mpg-sp-stop-os,spindle-hb-alive
 	addf mpg-sp-edge		servo-thread
 	addf mpg-sp-not			servo-thread

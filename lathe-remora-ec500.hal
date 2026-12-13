@@ -14,7 +14,9 @@ loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EM
 
 	net user-enable-out		<= iocontrol.0.user-enable-out		=> remora.enable
 	net user-request-enable <= iocontrol.0.user-request-enable	=> remora.reset
-	net remora-status 		<= remora.status 				=> iocontrol.0.emc-enable-in
+	net remora-status 		<= remora.status
+	# F-33 (patch 0019): remora-status reaches iocontrol.0.emc-enable-in through
+	# the EC500 link guard in ec500-link-guard.hal
 
 
 # add the remora and motion functions to threads

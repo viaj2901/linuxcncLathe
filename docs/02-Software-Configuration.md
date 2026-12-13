@@ -46,7 +46,7 @@ The exported copy has uncommitted changes: the Remora JSON step length went from
 | `[KINS]` | trivkins `coordinates=xz`, 2 joints | joint 0 = X, joint 1 = Z |
 | `[RS274NGC] RS274NGC_STARTUP_CODE` | `G7 G18 G21 G40 G90 G54` | Diameter mode at start (F-01, since `9c3d3fe`) |
 | `[EMCMOT] SERVO_PERIOD` | 1 000 000 ns (1 kHz) | No base thread (Remora does the stepping) |
-| `[TRAJ] NO_FORCE_HOMING` | 1 | Programs can run without homing (F-02) |
+| `[TRAJ] NO_FORCE_HOMING` | 1 (0 after patch 0019) | 1: programs can run without homing (F-02). Patch 0019 sets 0: MDI and programs are refused until homed (F-33) |
 | `[TRAJ] MAX_LINEAR_VELOCITY` | 11 mm/s | |
 | `[JOINT_0]` X | SCALE 44346.5 (patch 0004; was 44557), vel 11, acc 40, STEPGEN_MAXACCEL 440, limits −120…0 (joint max 0.5, patch 0007; HOME −0.05, patch 0008), FERROR 1.0 | |
 | `[JOINT_1]` Z | SCALE −44346.5 (patch 0004; was −44138), vel 11, acc 40, STEPGEN_MAXACCEL 440, BACKLASH 0.20 (patch 0005, nut play), limits −300…0 (joint max 0.5, patch 0007; HOME −0.05, patch 0008) | `[AXIS_Z] MAX_ACCELERATION` 40 (was 400, F-12) |
@@ -60,6 +60,8 @@ The exported copy has uncommitted changes: the Remora JSON step length went from
 | `user-enable-out` | iocontrol.0.user-enable-out → remora.enable | Machine on → EC500 enable |
 | `user-request-enable` | iocontrol.0.user-request-enable → remora.reset, spindle-vfd.err-reset | Reset Remora and spindle faults when the user turns the machine on |
 | `remora-status` | remora.status → iocontrol.0.emc-enable-in, nvmpg.comms-status | **Only** E-stop chain: Remora comms OK |
+| `ec500-enable-ok` (patch 0019) | ec500-enable-and.out → iocontrol.0.emc-enable-in | E-stop chain after 0019: `remora-status` AND no un-cleared EC500 link/position loss (`ec500-link-guard.hal`, F-33) |
+| `ec500-lost` / `ec500-unhome` (patch 0019) | ec500-lost-latch.out → message; ec500-unhome-and.out → halui.joint.0/1.unhome | Latched on link loss while enabled or a pos-fb jump ≥ 2 mm in 1 ms; un-homes X and Z once motion is disabled |
 | `j0pos-cmd` / `j0pos-fb` / `j0enable` | joint.0 ↔ remora.joint.0 | X position loop (Remora PGAIN 10) |
 | `j1pos-cmd` / `j1pos-fb` / `j1enable` | joint.1 ↔ remora.joint.1 | Z |
 | `both-home-x` | remora.input.13 → joint.0.home-sw-in, joint.0.**pos**-lim-sw-in, pyvcp.x-limit-switch | F-05 fixed |
