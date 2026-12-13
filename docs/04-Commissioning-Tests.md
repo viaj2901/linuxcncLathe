@@ -264,6 +264,19 @@ Configuration (`lathe-remora-nv-mpg.hal`, `nvmpg.c` from Remora v3.1.3):
 
 ---
 
+## T-12: Spindle at low rpm under load
+
+Goal: measure how much the spindle slows under a cutting load at low rpm, how fast it recovers, and whether the drive faults or stalls. Also explains the slow creep seen at S300 (282 → 300 rpm over ≈ 5 s, T-08.9d).
+
+Stock: scrap 6061 aluminium, D ≈ 25.5 mm at the chuck, ≈ 22.8 mm at the end, 48.2 mm out of the chuck, chatter marks from an earlier too-deep pass. Stay at least 15 mm from the jaws (Z ≥ −33). Logger on the Pi: `/tmp/lowrpm.txt` (≈ 17 Hz: command, encoder, drive rpm, power, bus, temperature, at-speed, fault, X/Z).
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| 12.1 | No load, M3: S100, S200, S300, S600, 10 s each, then M5 | reaches each speed within ±2 % and stays there | ✅ with a note, 2026-12-13 14:24:33. **Changes while running** follow the 250 rpm/s ramp: 100 → 200 within 2 % in 0.7 s, 200 → 300 in 0.6 s, 300 → 600 in 1.4 s. **Start from standstill** is two-stage: 0 → 83 rpm in 1 s, then a slow creep 83 → 98 rpm at 3 s, 100 rpm at 5 s (same as S300: 282 → 300 over ≈ 5 s). Likely the drive's speed-loop integral building up slowly after the start-up hand-over. At-speed (±10 rpm) came on during the creep. Steady state, encoder at ≈ 8 Hz: S100 mean 101.3 (95–109), S300 302.0 (296–307), S600 602.5 (589–621). No-load power 9.1 W at 100, 18.3 W at 200, 28.8 W at 300, 70.2 W at 600 rpm. Bus 45–46 V. M5 from 600: 0 rpm in ≈ 1.1 s |
+| 12.2 | Touch off Z on the end face, clean-up pass(es) to a true cylinder, measure D with calipers, touch off X (T-10 method) | true cylinder, known D | ⚠️ 2026-12-13: touch-off Z 0.1 on the face, X 25.59 (D 25.39 + paper) at Z−36.7; check moves OK. `T12-2-cleanup.ngc` (5 passes 24.6 → 21.5, S800, 0.08 mm/rev, Z0 → −33) ran without fault. **Spindle held speed**: mean 797–799 rpm per pass, dips to 755–762 (−5 %), sd ≈ 9 rpm; power 76–90 W in air, 95–136 W mean cutting (peaks 194 W); bus 45–46 V; drive 33 → 39 °C. **Part:** D 21.90 / 21.94 / 21.75 at 5 / 15 / 25 mm from the end for 21.5 commanded (**0.25–0.44 mm oversize**), heavy vibration, poor finish with thread-like marks. See F-31 |
+| 12.3 | S300, G95 F0.08, passes Z0 → −25 at radial depth 0.25, 0.5, 0.75 mm | speed drop and recovery recorded; no fault, no stall | ✅ 2026-12-13 `T12-3-lowrpm-load.ngc`, no fault, no stall, bus 45–46 V, drive ≤ 37 °C. Air S300: 302 rpm, 28 W. **A** spring pass 21.5: 301.2 rpm mean, 33 W. **B** 0.25 mm: 301.2 mean (sd 3.7), 43 W (+15 W). **C** 0.3 mm: 301.2 mean (sd 4.1), 45 W (+17 W, ≈ 0.5 Nm at the spindle). **Entry dip** ≈ −5 % (283–286 rpm), back to 297+ after ≈ 3 s: slow recovery, the same slow integral as the start-up creep (12.1). The mean speed is exact; the load is small because the tool post flex limits the depth (F-31). One encoder sample read −301 rpm at 15:09:18 (single spike) |
+| 12.4 | Same at S150 (and S600 for comparison), radial depth 0.25 mm | as 12.3 | ✅ **D** S150 0.25 mm: 151.4 rpm mean (sd 3.6), 23 W (+10 W over 13 W in air); entry dip −8 % (140), recovered after ≈ 5 s. **E** S600 0.25 mm: 600.4 mean (sd 6.3), 96 W (+31 W); entry dip −2 % (587), recovered after ≈ 2 s. Part after E (19.4 commanded): **19.95** (+0.55, F-31) |
+
 ## Results summary
 
 | Test | Date | Pass/Fail | Notes |

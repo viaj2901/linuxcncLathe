@@ -1,0 +1,50 @@
+(T-12.3/12.4 low-rpm load test - 6061, front tool, DCMT, M3, G95 0.08 mm/rev)
+(Uses the T-12.2 touch-off. Part now D 21.75-21.94 from Z0 to Z-33)
+(Light radial depths because the tool post flexes about 0.3 mm - F-31)
+(Start with the tool at X21.5 Z2 or further out)
+G7 G18 G21 G90 G40 G54
+G95
+G0 X26.5 Z2
+(--- S300: start from standstill, wait for the slow creep to finish)
+M3 S300
+G4 P8
+(A: spring pass at 21.5, removes the flex left by the clean-up)
+G0 X21.5
+G1 Z-25 F0.08
+G1 X26.5 F0.1
+G0 Z2
+G4 P3
+(B: 21.0 = 0.25 mm radial)
+G0 X21.0
+G1 Z-25 F0.08
+G1 X26.5 F0.1
+G0 Z2
+G4 P3
+(C: 20.4 = 0.3 mm radial)
+G0 X20.4
+G1 Z-25 F0.08
+G1 X26.5 F0.1
+G0 Z2
+G4 P3
+(--- S150)
+S150
+G4 P5
+(D: 19.9 = 0.25 mm radial, shorter pass because the feed is slow)
+G0 X19.9
+G1 Z-15 F0.08
+G1 X26.5 F0.1
+G0 Z2
+G4 P3
+(--- S600 for comparison)
+S600
+G4 P4
+(E: 19.4 = 0.25 mm radial)
+G0 X19.4
+G1 Z-25 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(park in air)
+G0 X26.5 Z5
+M5
+G94
+M2

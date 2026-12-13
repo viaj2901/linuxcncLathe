@@ -1,0 +1,41 @@
+(T-12.2 clean-up of the 6061 scrap - front tool post, DCMT 55 deg, insert up, M3)
+(Stock D 22.0 to 25.37 over the first 35 mm, 48.2 mm out of the jaws)
+(Target D21.5 from Z0 to Z-33 = 15 mm clear of the jaws)
+(5 passes, 0.4 mm radial each, S800, 0.08 mm/rev)
+(BEFORE RUNNING: touch off Z on the end face and X on the stock, G7 = diameter)
+(Start with the tool at X27 Z2 or further out)
+G7 G18 G21 G90 G40 G54
+G95
+M3 S800
+G4 P5
+G0 X26.5 Z2
+(pass 1)
+G0 X24.6
+G1 Z-33 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(pass 2)
+G0 X23.8
+G1 Z-33 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(pass 3)
+G0 X23.0
+G1 Z-33 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(pass 4)
+G0 X22.2
+G1 Z-33 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(pass 5)
+G0 X21.5
+G1 Z-33 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(park in air at the last cut diameter, for the X touch-off after measuring)
+G0 X21.5
+M5
+G94
+M2
