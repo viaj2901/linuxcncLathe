@@ -362,7 +362,7 @@ After 0017d (13:34:49): LinuxCNC up, link up, bus 46 V, `link-ok` TRUE, heartbea
 
 ## 0018: firmware command timeout (F-06), BldcDrive
 
-Status: **flashed 2026-12-13** with the J-Link (verify OK). The flash read just before writing (`0018-firmware/before-f06.bin`) is SHA-256 `75e7a4d8…3ced64`, the verified as-flashed firmware. After restart: `wMcpTimeoutStops` = 0, `hMcpSilenceTicks` = 500 (no host connected, motor idle). Earlier status: prepared, not flashed. `BldcDrive` branch `f06-command-timeout` (local, not pushed), patch `0018-firmware-command-timeout-F06.patch`, build in `0018-firmware/` (`Lathe-f06.bin`, 36440 bytes, SHA-256 `6004dd7c…f378`).
+Status: **flashed 2026-12-13** with the J-Link (verify OK). The flash read just before writing (`0018-firmware/before-f06.bin`) is SHA-256 `75e7a4d8…3ced64`, the verified as-flashed firmware. After restart: `wMcpTimeoutStops` = 0, `hMcpSilenceTicks` = 500 (no host connected, motor idle). Earlier status: prepared, not flashed. `BldcDrive` `main` `7402957`, tag `as-flashed-2026-12-13` (source `246ca06` + the flashed `Lathe.elf`), patch `0018-firmware-command-timeout-F06.patch`, build in `0018-firmware/` (`Lathe-f06.bin`, 36440 bytes, SHA-256 `6004dd7c…f378`).
 
 Change (`Lathe/Src/mc_tasks.c`, USER CODE sections only, so CubeMX/MC Workbench regeneration keeps it):
 - In the Medium Frequency Task (1 kHz), right after the MCP packet handling: count the ticks with no MCP packet.
