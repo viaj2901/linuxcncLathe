@@ -1,0 +1,24 @@
+(T-12.7b finish test, round 3 rerun: spring pass at S1500 F0.05 - 6061, front tool, DCMT, M3)
+(The T-12.7 prep at 18.4 already ran - the part is about 18.4 from Z0 to -25)
+(All passes now end at Z-24: the old passes to Z-26 cut into the unmachined shoulder beyond Z-25)
+(Finish 18.2 - 0.1 mm radial - at F0.05 over Z0 to -24, then a spring pass at 18.2 over Z0 to -12)
+(compare Z0..-12 - spring - with -12..-24 - none)
+G7 G18 G21 G90 G40 G54
+G95
+G0 X26.5
+G0 Z2
+M3 S1500
+G4 P10
+(finish pass)
+G0 X18.2
+G1 Z-24 F0.05
+G1 X26.5 F0.1
+G0 Z2
+(spring pass, half length)
+G0 X18.2
+G1 Z-12 F0.05
+G1 X26.5 F0.1
+G0 Z5
+M5
+G94
+M2

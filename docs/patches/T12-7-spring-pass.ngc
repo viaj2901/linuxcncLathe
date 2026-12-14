@@ -1,0 +1,28 @@
+(T-12.7 finish test, round 3: spring pass at S1500 F0.05 - 6061, front tool, DCMT, M3)
+(Run after correcting the X offset from the T-12.6 result - the stock is then about 18.8)
+(Prep to 18.4 - 0.2 mm radial - then finish 18.2 - 0.1 mm radial - at F0.05 over Z0 to -25)
+(then a spring pass at 18.2 over Z0 to -12.5 only: compare Z0..-12.5 - spring - with -12.5..-25 - none)
+(Start with the tool at X26.5 Z5 or further out)
+G7 G18 G21 G90 G40 G54
+G95
+G0 X26.5 Z2
+M3 S1500
+G4 P10
+(prep pass)
+G0 X18.4
+G1 Z-26 F0.08
+G1 X26.5 F0.1
+G0 Z2
+(finish pass)
+G0 X18.2
+G1 Z-25 F0.05
+G1 X26.5 F0.1
+G0 Z2
+(spring pass, half length)
+G0 X18.2
+G1 Z-12.5 F0.05
+G1 X26.5 F0.1
+G0 Z5
+M5
+G94
+M2
