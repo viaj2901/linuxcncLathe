@@ -1,0 +1,20 @@
+%
+(T-05.5e lost-steps test with the home switch as reference - doc 04, F-28)
+(Machine coordinates G53 only, work offsets do not matter.)
+(Stays inside the envelope checked in T-13.4: X 0 to -10 radius, Z 0 to -20.)
+(Home All before and after: the EC500 counts at home show any lost steps.)
+(30 cycles at full rapid with a direction change every move, about 3.5 min.)
+G21 G90 G18 G8 G94 G40
+G53 G0 X-1
+G53 G0 Z-1
+o100 repeat [30]
+  G53 G0 X-10
+  G53 G0 X-1
+  G53 G0 Z-20
+  G53 G0 Z-1
+o100 endrepeat
+G53 G0 X-0.05
+G53 G0 Z-0.05
+G7
+M2
+%

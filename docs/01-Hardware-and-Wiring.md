@@ -9,7 +9,7 @@ Legend used in the tables below: ✅ confirmed by the owner, ⚠ to verify, ❓ 
 |---|---|---|---|
 | PC | Raspberry Pi 5 | Raspberry Pi OS Bookworm, RT kernel 6.6.32-v8-16k, `isolcpus=2,3` | HowToInstallLinuxCNC.docx, cmdline.txt |
 | CTRL | Digital Dream EC500 (NXP i.MX RT1052) | Remora RT1052 firmware, Ethernet, 16 opto inputs, 16 outputs, 6 step/dir channels | Remora EC500.docx |
-| DRV-X, DRV-Z | Geckodrive G214 | 18–80 VDC, 7 A max; DIP 1-off 2-off 3-off 4-on 5-off 6-on **7-off** 8-off 9-on 10-on = **256 µstep, 2.1 A** ✅ (changed 2026-12-11; was 7-on = 3.0 A) | 7.4-Datasheet/G214-Manual.pdf ¹ |
+| DRV-X, DRV-Z | Geckodrive G214 (**X replaced by the spare on 2026-12-13**: the original X drive lost steps and overheated the motor, F-28; T1 12 o'clock and T2 ≈ 50 % on both) | 18–80 VDC, 7 A max; DIP 1-off 2-off 3-off 4-on 5-off 6-on **7-off** 8-off 9-on 10-on = **256 µstep, 2.1 A** ✅ (changed 2026-12-11; was 7-on = 3.0 A) | 7.4-Datasheet/G214-Manual.pdf ¹ |
 | MOT-X, MOT-Z | SOC Robotics SM3016 | NEMA23, 1.8°, 3.0 A/phase, 1.0 Ω, 1.6 mH, 13.5 kg·cm, 6 leads | 7.4-Datasheet/SM3016 Stepper Datasheet.pdf |
 | LS-X, LS-Z | AUCHTE TL-W3 | Inductive, NPN, **NC**, 3 mm, 3-wire, 24 V ✅ | owner |
 | ENC | Omron E6B2-CWZ6C | 20 P/R, A/B/Z, NPN open collector, 5–24 V; mounted directly on spindle (1:1) ✅ | owner |
